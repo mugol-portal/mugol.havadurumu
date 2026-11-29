@@ -293,6 +293,19 @@
         .dib-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
         .dib-title { font-size: 0.86rem; font-weight: 900; color: #071018; }
         .dib-sub { font-size: 0.66rem; font-weight: 700; color: rgba(7,16,24,0.65); }
+
+        /* ── Kaynakça ── */
+        .sources-card { margin: 28px 0 0; border: 1px solid var(--surface-border); background: var(--surface-1); border-radius: var(--r-xl); box-shadow: var(--surface-shadow), var(--surface-inner); overflow: hidden; }
+        .sources-card summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 16px 18px; font-weight: 800; font-size: 0.95rem; color: var(--text-primary); }
+        .sources-card summary::-webkit-details-marker { display: none; }
+        .sources-card summary .src-chev { margin-left: auto; transition: transform .2s; color: var(--text-muted); }
+        .sources-card[open] summary .src-chev { transform: rotate(180deg); }
+        .sources-list { padding: 0 18px 16px; display: grid; gap: 10px; }
+        .src-item { display: block; text-decoration: none; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--surface-border); }
+        .src-item b { display: block; color: var(--text-primary); font-size: 0.88rem; font-weight: 800; }
+        .src-item span { display: block; color: var(--text-secondary); font-size: 0.78rem; margin-top: 3px; line-height: 1.45; }
+        .src-item:hover { border-color: var(--accent); }
+        .src-note { padding: 0 18px 18px; color: var(--text-muted); font-size: 0.72rem; line-height: 1.5; }
         .drawer-portal-link {
             display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text-secondary);
             font-size: 0.78rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
@@ -1119,6 +1132,7 @@
             <button class="drawer-nav-item" id="drawerNotifBtn"><span class="dni-icon">🔔</span>Bildirimler</button>
             <button class="drawer-nav-item" id="drawerThemeBtn"><span class="dni-icon">🌙</span>Tema Değiştir</button>
             <button class="drawer-nav-item" id="drawerRefreshBtn"><span class="dni-icon">🔄</span>Verileri Yenile</button>
+            <button class="drawer-nav-item" id="drawerSourcesBtn"><span class="dni-icon">📚</span>Kaynakça</button>
         </div>
 
         <div class="drawer-footer">
@@ -1338,6 +1352,19 @@
             </div>
             <div class="uydu-hint">📍 Harita, son görüntülenen şehir konumunu merkez alır. Yakınlaştırıp gezinebilirsiniz. İleri tarihli görünümde harita tahmin verisini gösterir; yağış radarı yalnızca yakın saatler için tahmin sunar.</div>
         </div>
+
+        <!-- Kaynakça -->
+        <details class="sources-card" id="sourcesCard">
+            <summary><span>📚</span> Kaynakça · Veriler nereden geliyor?<svg class="src-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="sources-list">
+                <a class="src-item" href="https://openweathermap.org" target="_blank" rel="noopener"><b>OpenWeatherMap</b><span>Anlık hava durumu, 5 günlük tahmin ve hava kalitesi (AQI) verileri.</span></a>
+                <a class="src-item" href="https://open-meteo.com" target="_blank" rel="noopener"><b>Open-Meteo</b><span>Günlük en yüksek/en düşük sıcaklık, deniz suyu sıcaklığı ve polen verileri. Veriler CC BY 4.0 lisanslıdır.</span></a>
+                <a class="src-item" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"><b>OpenStreetMap · Nominatim</b><span>Konum ve adres bilgisi. © OpenStreetMap katkıcıları.</span></a>
+                <a class="src-item" href="https://news.google.com" target="_blank" rel="noopener"><b>Google Haberler (RSS)</b><span>Haber başlıkları ilgili yayıncılara aittir; her haberin kaynağı kartında belirtilir.</span></a>
+                <a class="src-item" href="https://www.windy.com" target="_blank" rel="noopener"><b>Windy</b><span>Uydu, bulutluluk ve sıcaklık harita katmanları.</span></a>
+            </div>
+            <div class="src-note">Tahminler model verilerine dayanır ve resmî uyarıların yerine geçmez. Resmî bilgi için Meteoroloji Genel Müdürlüğü'nü (mgm.gov.tr) takip edin.</div>
+        </details>
 
         <!-- Reklam: Sayfa Sonu -->
         <div class="mg-ad-box" aria-label="Reklam" role="complementary" style="margin-top:24px;margin-bottom:0;">
@@ -3156,6 +3183,11 @@
         document.getElementById('drawerNotifBtn').addEventListener('click', () => notificationBtn.click());
         document.getElementById('drawerThemeBtn').addEventListener('click', toggleTheme);
         document.getElementById('drawerRefreshBtn').addEventListener('click', () => { refreshWeather(); closeDrawer(); });
+        document.getElementById('drawerSourcesBtn').addEventListener('click', () => {
+            closeDrawer();
+            const sc = document.getElementById('sourcesCard');
+            if (sc) { sc.open = true; setTimeout(() => sc.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); }
+        });
 
         /* --- PWA KURULUM MANTIĞI --- */
         let deferredPrompt;
@@ -3473,18 +3505,23 @@
                 const pages = [allCities];
                 const totalPages = 1;
 
-                function drawAndDownload(cities, pageNum, theme='dark') {
+                function drawAndDownload(cities, pageNum, theme='photo') {
                     // ═══ MuGöl Hava — Bölgesel Poster v4 (kartsız) ═══
                     // Fotoğraf zemin + yumuşak perdeler, kutusuz liste (ince çizgilerle), kutusuz yaşam tavsiyeleri.
                     const PW = 1080, TOTAL_H = 1350, PADX = 64, CW = PW - PADX*2;
-                    const HDR_H = 226, LIFE_H = 0, FOOT_H = 96;
+                    const HDR_H = 230, LIFE_H = 0, FOOT_H = 128;
                     const accent = region.color;
                     const hx = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
                     const rgba = (h,a) => { const A = hx(h); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; };
                     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-                    const accText = (() => { const A = hx(accent); return `rgb(${A.map(v => Math.round(v + (255 - v) * 0.38)).join(',')})`; })();
+                    const LIGHT = theme === 'light';
+                    const accText = (() => { const A = hx(accent); return LIGHT
+                        ? `rgb(${A.map(v => Math.round(v * 0.72)).join(',')})`
+                        : `rgb(${A.map(v => Math.round(v + (255 - v) * 0.38)).join(',')})`; })();
 
-                    const T = { text:'#ffffff', sub:'rgba(255,255,255,0.78)', line:'rgba(255,255,255,0.40)', hot:'#ff8f85', cold:'#7cc4ff' };
+                    const T = LIGHT
+                        ? { text:'#0f1f33', sub:'rgba(15,31,51,0.72)', line:'rgba(15,31,51,0.24)', hot:'#d9382c', cold:'#1c6fd1', zebra:'rgba(15,31,51,0.045)', shadow:'rgba(255,255,255,0)', band:{hot:'217,56,44', cold:'28,111,209'} }
+                        : { text:'#ffffff', sub:'rgba(255,255,255,0.78)', line:'rgba(255,255,255,0.40)', hot:'#ff8f85', cold:'#7cc4ff', zebra:'rgba(255,255,255,0.035)', shadow:'rgba(0,8,24,0.85)', band:{hot:'255,143,133', cold:'124,196,255'} };
                     const F = (w,s) => `${w} ${s}px 'Nunito', sans-serif`;
                     const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
 
@@ -3500,10 +3537,24 @@
                         ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r);
                         ctx.closePath();
                     };
-                    const tx = (s, x, y, font, color, align='left', base='top', ls='0px') => {
+                    const tx = (s, x, y, font, color, align='left', base='top', ls='0px', maxW=0) => {
                         ctx.save();
+                        s = String(s == null ? '' : s);
+                        const s0 = s;
+                        if (maxW) {
+                            // Sığmazsa önce yazı boyutunu küçült (en fazla %65), yine sığmazsa kısalt
+                            const m0 = font.match(/([\d.]+)px/); const sz0 = m0 ? parseFloat(m0[1]) : 0;
+                            const wOf = (f) => { ctx.font = f; ctx.letterSpacing = ls; return ctx.measureText(s).width; };
+                            if (sz0 && wOf(font) > maxW) {
+                                let sz = sz0;
+                                while (sz > sz0 * 0.65 && wOf(font.replace(/[\d.]+px/, sz + 'px')) > maxW) sz -= 1;
+                                font = font.replace(/[\d.]+px/, sz + 'px');
+                                while (s.length > 1 && wOf(font) > maxW) s = s.slice(0, -1).trimEnd();
+                                if (s !== s0) s += '…';
+                            }
+                        }
                         ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.letterSpacing = ls;
-                        ctx.shadowColor = 'rgba(0,8,24,0.85)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2;
+                        ctx.shadowColor = T.shadow; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2;
                         ctx.fillText(s, x, y);
                         ctx.restore();
                     };
@@ -3524,46 +3575,62 @@
                         ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
                     };
 
-                    // ── ARKA PLAN: bölge fotoğrafı + perdeler ──
-                    if (regionBgImg) {
+                    // ── ARKA PLAN: tema = photo (fotoğraf) | dark (renkli koyu) | light (renkli açık) ──
+                    const usePhoto = theme === 'photo' && regionBgImg;
+                    if (usePhoto) {
                         const s = Math.max(PW / regionBgImg.width, TOTAL_H / regionBgImg.height);
                         const w = regionBgImg.width * s, h = regionBgImg.height * s;
                         ctx.drawImage(regionBgImg, (PW - w) / 2, (TOTAL_H - h) / 2, w, h);
                         ctx.fillStyle = 'rgba(5,12,26,0.50)'; ctx.fillRect(0, 0, PW, TOTAL_H);
-                        // liste alanında okunurluk için ekstra yumuşak perde (kutu değil, zemine karışır)
                         const listScrim = ctx.createLinearGradient(0, HDR_H, 0, TOTAL_H - LIFE_H - FOOT_H);
                         listScrim.addColorStop(0, 'rgba(4,9,20,0)'); listScrim.addColorStop(0.3, 'rgba(4,9,20,0.30)'); listScrim.addColorStop(0.75, 'rgba(4,9,20,0.32)'); listScrim.addColorStop(1, 'rgba(4,9,20,0)');
                         ctx.fillStyle = listScrim; ctx.fillRect(0, HDR_H, PW, TOTAL_H - LIFE_H - FOOT_H - HDR_H);
+                        const topScrim = ctx.createLinearGradient(0, 0, 0, HDR_H + 160);
+                        topScrim.addColorStop(0, 'rgba(4,9,20,0.88)'); topScrim.addColorStop(1, 'rgba(4,9,20,0)');
+                        ctx.fillStyle = topScrim; ctx.fillRect(0, 0, PW, HDR_H + 160);
+                        const botStart = TOTAL_H - LIFE_H - FOOT_H - 120;
+                        const botScrim = ctx.createLinearGradient(0, botStart, 0, TOTAL_H);
+                        botScrim.addColorStop(0, 'rgba(4,9,20,0)'); botScrim.addColorStop(0.35, 'rgba(4,9,20,0.86)'); botScrim.addColorStop(1, 'rgba(3,7,16,0.96)');
+                        ctx.fillStyle = botScrim; ctx.fillRect(0, botStart, PW, TOTAL_H - botStart);
+                    } else if (LIGHT) {
+                        const A = hx(accent);
+                        const mix = (k) => `rgb(${A.map(v => Math.round(v * k + 255 * (1 - k))).join(',')})`;
+                        const bgL = ctx.createLinearGradient(0, 0, PW * 0.35, TOTAL_H);
+                        bgL.addColorStop(0, mix(0.22)); bgL.addColorStop(0.55, mix(0.08)); bgL.addColorStop(1, mix(0.16));
+                        ctx.fillStyle = bgL; ctx.fillRect(0, 0, PW, TOTAL_H);
+                        const g1 = ctx.createRadialGradient(PW * 0.92, 40, 0, PW * 0.92, 40, 620);
+                        g1.addColorStop(0, rgba(accent, 0.30)); g1.addColorStop(1, rgba(accent, 0));
+                        ctx.fillStyle = g1; ctx.fillRect(0, 0, PW, 760);
+                        const g2 = ctx.createRadialGradient(PW * 0.05, TOTAL_H, 0, PW * 0.05, TOTAL_H, 640);
+                        g2.addColorStop(0, rgba(accent, 0.20)); g2.addColorStop(1, rgba(accent, 0));
+                        ctx.fillStyle = g2; ctx.fillRect(0, TOTAL_H - 700, PW, 700);
                     } else {
-                        const bg = ctx.createLinearGradient(0, 0, 0, TOTAL_H);
-                        bg.addColorStop(0, '#0e1d36'); bg.addColorStop(0.5, '#0a1426'); bg.addColorStop(1, '#050a14');
-                        ctx.fillStyle = bg; ctx.fillRect(0, 0, PW, TOTAL_H);
-                        const g = ctx.createRadialGradient(PW*0.8, 0, 0, PW*0.8, 0, 700);
-                        g.addColorStop(0, rgba(accent, 0.30)); g.addColorStop(1, rgba(accent, 0));
-                        ctx.fillStyle = g; ctx.fillRect(0, 0, PW, 800);
+                        const A = hx(accent);
+                        const bgD = ctx.createLinearGradient(0, 0, PW * 0.3, TOTAL_H);
+                        bgD.addColorStop(0, `rgb(${A.map(v => Math.round(v * 0.30 + 8)).join(',')})`);
+                        bgD.addColorStop(0.5, '#0a1426'); bgD.addColorStop(1, '#050a14');
+                        ctx.fillStyle = bgD; ctx.fillRect(0, 0, PW, TOTAL_H);
+                        const g1 = ctx.createRadialGradient(PW * 0.9, 20, 0, PW * 0.9, 20, 700);
+                        g1.addColorStop(0, rgba(accent, 0.38)); g1.addColorStop(1, rgba(accent, 0));
+                        ctx.fillStyle = g1; ctx.fillRect(0, 0, PW, 800);
+                        const g2 = ctx.createRadialGradient(PW * 0.05, TOTAL_H, 0, PW * 0.05, TOTAL_H, 640);
+                        g2.addColorStop(0, rgba(accent, 0.22)); g2.addColorStop(1, rgba(accent, 0));
+                        ctx.fillStyle = g2; ctx.fillRect(0, TOTAL_H - 700, PW, 700);
                     }
-                    const topScrim = ctx.createLinearGradient(0, 0, 0, HDR_H + 160);
-                    topScrim.addColorStop(0, 'rgba(4,9,20,0.88)'); topScrim.addColorStop(1, 'rgba(4,9,20,0)');
-                    ctx.fillStyle = topScrim; ctx.fillRect(0, 0, PW, HDR_H + 160);
-                    const botStart = TOTAL_H - LIFE_H - FOOT_H - 120;
-                    const botScrim = ctx.createLinearGradient(0, botStart, 0, TOTAL_H);
-                    botScrim.addColorStop(0, 'rgba(4,9,20,0)'); botScrim.addColorStop(0.35, 'rgba(4,9,20,0.86)'); botScrim.addColorStop(1, 'rgba(3,7,16,0.96)');
-                    ctx.fillStyle = botScrim; ctx.fillRect(0, botStart, PW, TOTAL_H - botStart);
 
                     // ── BAŞLIK ──
                     tx(`HAVA DURUMU  ·  ${gunAdi.toLocaleUpperCase('tr-TR')}`, PADX, 50, F(800, 19), accText, 'left', 'middle', '3px');
-                    const nameFont = (() => { let s = 80; while (s > 44 && mw(region.name, F(900, s), '-1px') > CW - 210) s -= 2; return F(900, s); })();
-                    tx(region.name, PADX, 86, nameFont, T.text, 'left', 'top', '-1px');
-                    ctx.save(); ctx.fillStyle = accent; rr(PADX, HDR_H - 32, 84, 6, 3); ctx.fill(); ctx.restore();
-                    tx(`${cities.length} İL · ANLIK DURUM`, PADX + 104, HDR_H - 29, F(800, 16), T.sub, 'left', 'middle', '2.5px');
-
-                    // Sağ üst: büyük gün numarası (kutusuz)
+                    tx(region.name, PADX, 82, F(900, 80), T.text, 'left', 'top', '-1px', CW - 210);
+                    // Sağ üst: büyük gün numarası
                     const dayNum = String(new Date().getDate());
                     const ayYil = new Date().toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }).toLocaleUpperCase('tr-TR');
                     tx(dayNum, PW - PADX, 36, F(900, 84), T.text, 'right', 'top', '-2px');
                     tx(ayYil, PW - PADX, 128, F(800, 15), accText, 'right', 'top', '2px');
 
-                    // ── İL LİSTESİ: kutusuz, ince çizgili ──
+                    ctx.save(); ctx.fillStyle = accent; rr(PADX, HDR_H - 32, 84, 6, 3); ctx.fill(); ctx.restore();
+                    tx(`${cities.length} İL · ANLIK DURUM`, PADX + 104, HDR_H - 29, F(800, 16), T.sub, 'left', 'middle', '2.5px');
+
+                    // ── İL LİSTESİ ──
                     const colNowX = PW - PADX - 215, colMaxX = PW - PADX - 105, colMinX = PW - PADX;
                     const labY = HDR_H + 14;
                     tx('ŞU AN', colNowX, labY, F(800, 13), T.sub, 'right', 'middle', '2px');
@@ -3571,24 +3638,32 @@
                     tx('EN DÜŞ.', colMinX, labY, F(800, 13), T.sub, 'right', 'middle', '2px');
                     hline(PADX, PW - PADX, HDR_H + 34, accText); hline(PADX, PW - PADX, HDR_H + 36, accText);
 
-                    const listTop = HDR_H + 34;
-                    const listAvail = TOTAL_H - LIFE_H - FOOT_H - listTop - 14;
+                    const listTop = HDR_H + 36;
+                    const listAvail = TOTAL_H - FOOT_H - listTop - 16;
                     const n = Math.max(1, cities.length);
-                    const rowH = clamp(Math.floor(listAvail / n), 38, 96);
+                    const rowH = clamp(Math.floor(listAvail / n), 38, 92);
                     const listUsed = rowH * n;
                     const lt0 = listTop + Math.max(0, Math.floor((listAvail - listUsed) / 2));
-                    const nameSz = clamp(Math.round(rowH * 0.46), 17, 40);
-                    const descSz = clamp(Math.round(rowH * 0.30), 14, 26);
+                    const nameSz = clamp(Math.round(rowH * 0.44), 17, 38);
+                    const descSz = clamp(Math.round(rowH * 0.29), 14, 25);
                     const tempSz = clamp(Math.round(rowH * 0.58), 22, 54);
                     const smallTempSz = clamp(Math.round(rowH * 0.40), 17, 34);
-                    const iconSz = clamp(Math.round(rowH * 0.56), 22, 48);
+                    const iconSz = clamp(Math.round(rowH * 0.54), 22, 46);
+                    const tempCol = t => t == null ? '#cbd5e1' : t <= 0 ? '#a5dcff' : t < 10 ? '#7cc4ff' : t < 20 ? '#8fe3b0' : t < 28 ? '#ffd36e' : '#ff8f85';
+                    const iconX = PADX + 352, descX = PADX + 404;
+                    const descMax = (colNowX - mw('88°', F(900, tempSz)) - 28) - descX;
 
                     cities.forEach((c, i) => {
                         const ry = lt0 + i * rowH, cy = ry + rowH / 2;
-                        if (i > 0) hline(PADX, PW - PADX, ry);
-                        tx(fit(c.name, 292, F(800, nameSz)), PADX, cy, F(800, nameSz), T.text, 'left', 'middle');
-                        em(c.icon || '🌡️', PADX + 342, cy + 1, iconSz);
-                        tx(fit(c.desc, 250, F(700, descSz)), PADX + 392, cy, F(700, descSz), T.sub, 'left', 'middle');
+                        if (i % 2 === 1) {
+                            ctx.save(); ctx.fillStyle = T.zebra; ctx.fillRect(PADX, ry + 1, CW, rowH - 1); ctx.restore();
+                        }
+                        if (i > 0) hline(PADX, PW - PADX, ry, LIGHT ? 'rgba(15,31,51,0.14)' : 'rgba(255,255,255,0.22)');
+                        // sıcaklığa göre renkli işaret çubuğu
+                        ctx.save(); ctx.fillStyle = tempCol(c.tempNow); rr(PADX, cy - rowH * 0.28, 5, rowH * 0.56, 2.5); ctx.fill(); ctx.restore();
+                        tx(c.name, PADX + 20, cy, F(800, nameSz), T.text, 'left', 'middle', '0px', iconX - iconSz / 2 - 14 - (PADX + 20));
+                        em(c.icon || '🌡️', iconX, cy + 1, iconSz);
+                        tx(c.desc, descX, cy, F(700, descSz), T.sub, 'left', 'middle', '0px', descMax);
                         tx(c.tempNow != null ? `${c.tempNow}°` : '—', colNowX, cy, F(900, tempSz), T.text, 'right', 'middle');
                         tx(c.maxTemp != null ? `${c.maxTemp}°` : '—', colMaxX, cy, F(800, smallTempSz), T.hot, 'right', 'middle');
                         tx(c.minTemp != null ? `${c.minTemp}°` : '—', colMinX, cy, F(800, smallTempSz), T.cold, 'right', 'middle');
@@ -3596,34 +3671,42 @@
 
                     // ── ALT BİLGİ ──
                     const fTop = TOTAL_H - FOOT_H;
-                    hline(PADX, PW - PADX, fTop);
-                    const logoSz = 48, logoY = fTop + (FOOT_H - logoSz) / 2;
-                    if (logoImg) {
-                        ctx.save(); rr(PADX, logoY, logoSz, logoSz, 13); ctx.clip();
-                        ctx.fillStyle = '#fff'; ctx.fillRect(PADX, logoY, logoSz, logoSz);
-                        ctx.drawImage(logoImg, PADX, logoY, logoSz, logoSz);
+                    hline(PADX, PW - PADX, fTop, accText);
+                    const logoSz = 54, logoY = fTop + 18, midY = logoY + logoSz / 2;
+                    const circLogo = (img, x, y, sz) => {
+                        ctx.save();
+                        ctx.shadowColor = 'rgba(0,8,24,0.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath(); ctx.arc(x + sz/2, y + sz/2, sz/2, 0, Math.PI*2); ctx.fill();
                         ctx.restore();
-                    }
+                        ctx.save();
+                        ctx.beginPath(); ctx.arc(x + sz/2, y + sz/2, sz/2, 0, Math.PI*2); ctx.clip();
+                        ctx.drawImage(img, x, y, sz, sz);
+                        ctx.restore();
+                        ctx.save();
+                        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.arc(x + sz/2, y + sz/2, sz/2 - 1, 0, Math.PI*2); ctx.stroke();
+                        ctx.restore();
+                    };
+                    if (logoImg) circLogo(logoImg, PADX, logoY, logoSz);
                     const bx = PADX + (logoImg ? logoSz + 16 : 0);
-                    tx('MuGöl', bx, fTop + FOOT_H/2 - 10, F(900, 24), T.text, 'left', 'middle');
-                    tx('HAVA DURUMU', bx, fTop + FOOT_H/2 + 16, F(800, 11), accText, 'left', 'middle', '3px');
-                    const urlW = mw('mugol-portal.github.io', F(800, 19), '0.5px');
-                    if (portalLogoImg) {
-                        const plx = PW - PADX - urlW - 16 - logoSz;
-                        ctx.save(); rr(plx, logoY, logoSz, logoSz, 13); ctx.clip();
-                        ctx.fillStyle = '#fff'; ctx.fillRect(plx, logoY, logoSz, logoSz);
-                        ctx.drawImage(portalLogoImg, plx, logoY, logoSz, logoSz);
-                        ctx.restore();
-                    }
-                    tx('mugol-portal.github.io', PW - PADX, fTop + FOOT_H/2 - 9, F(800, 19), T.text, 'right', 'middle', '0.5px');
-                    tx(`Oluşturuldu: ${new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}`, PW - PADX, fTop + FOOT_H/2 + 14, F(700, 14), T.sub, 'right', 'middle');
+                    tx('MuGöl', bx, midY - 10, F(900, 26), T.text, 'left', 'middle');
+                    tx('HAVA DURUMU', bx, midY + 16, F(800, 11), accText, 'left', 'middle', '3px');
+                    const portalMain = 'MuGöl PORTAL', urlTxt = 'mugol-portal.github.io';
+                    const pTextW = Math.max(mw(portalMain, F(900, 26)), mw(urlTxt, F(700, 14), '0.5px'));
+                    if (portalLogoImg) circLogo(portalLogoImg, PW - PADX - pTextW - 16 - logoSz, logoY, logoSz);
+                    tx(portalMain, PW - PADX, midY - 10, F(900, 26), T.text, 'right', 'middle');
+                    tx(urlTxt, PW - PADX, midY + 16, F(700, 14), accText, 'right', 'middle', '0.5px');
+                    // Kaynakça satırı
+                    tx('VERİ KAYNAKLARI: OpenWeatherMap · Open-Meteo', PW / 2, TOTAL_H - 20, F(700, 14), T.sub, 'center', 'middle', '1px');
 
                     return fc.toDataURL('image/png');
                 }
 
                 // ── ÖNİZLEME MODAL ──
-                                function renderPreview() {
-                    const dataUrl = drawAndDownload(pages[0], 1, 'dark');
+                                let curTheme = 'photo';
+                function renderPreview() {
+                    const dataUrl = drawAndDownload(pages[0], 1, curTheme);
                     const img = document.getElementById('png-preview-img');
                     if (img) img.src = dataUrl;
                 }
@@ -3652,6 +3735,16 @@
                             ">✕</button>
                         </div>
 
+                        <!-- Arka plan seçici -->
+                        <div id="png-theme-row" style="display:flex;gap:8px;margin-bottom:12px;">
+                            <button data-theme="photo" class="png-theme-btn">📷 Fotoğraf</button>
+                            <button data-theme="dark" class="png-theme-btn">🌙 Koyu</button>
+                            <button data-theme="light" class="png-theme-btn">☀️ Açık</button>
+                        </div>
+                        <style>
+                            .png-theme-btn{flex:1;padding:11px 6px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#cfe3f7;font-family:'Nunito',sans-serif;font-weight:800;font-size:0.85rem;cursor:pointer;}
+                            .png-theme-btn.active{border-color:#38bdf8;background:rgba(56,189,248,0.18);color:#fff;}
+                        </style>
                         <!-- Önizleme resmi -->
                         <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);margin-bottom:14px;line-height:0;">
                             <img id="png-preview-img" style="width:100%;display:block;" />
@@ -3669,13 +3762,16 @@
                 `;
                 document.body.appendChild(modal);
 
+                const syncThemeBtns = () => modal.querySelectorAll('.png-theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === curTheme));
+                modal.querySelectorAll('.png-theme-btn').forEach(b => b.onclick = () => { curTheme = b.dataset.theme; syncThemeBtns(); renderPreview(); });
+                syncThemeBtns();
                 document.getElementById('modal-close-btn').onclick = () => modal.remove();
                 modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.remove(); });
 
                 document.getElementById('modal-download-btn').onclick = () => {
-                    const dataUrl = drawAndDownload(pages[0], 1, 'dark');
+                    const dataUrl = drawAndDownload(pages[0], 1, curTheme);
                     const link = document.createElement('a');
-                    link.download = `${region.name.replace(/ /g,'_')}_hava.png`;
+                    link.download = `${region.name.replace(/ /g,'_')}_hava${curTheme === 'photo' ? '' : '_' + curTheme}.png`;
                     link.href = dataUrl;
                     link.style.display = 'none';
                     document.body.appendChild(link);
@@ -3780,7 +3876,7 @@
                     const DETAIL_ROW = 104, DETAIL_ROWS = 2;
                     const LIFE_ROW = 110, LIFE_ROWS = 2;
                     const OUTFIT_H = 270;
-                    const FOOT_H = 110;
+                    const FOOT_H = 134;
                     const dayN = d.dailyData.length;
                     const TOTAL_H = HDR_H + HERO_H
                         + SEC_GAP + SEC_TITLE_H + HOURLY_H
@@ -3795,8 +3891,22 @@
                     const ctx = fc.getContext('2d', { colorSpace: 'srgb' });
 
                     // ── Yardımcılar ──
-                    const tx = (s, x, y, font, color, align='left', base='top', ls='0px') => {
+                    const tx = (s, x, y, font, color, align='left', base='top', ls='0px', maxW=0) => {
                         ctx.save();
+                        s = String(s == null ? '' : s);
+                        const s0 = s;
+                        if (maxW) {
+                            // Sığmazsa önce yazı boyutunu küçült (en fazla %65), yine sığmazsa kısalt
+                            const m0 = font.match(/([\d.]+)px/); const sz0 = m0 ? parseFloat(m0[1]) : 0;
+                            const wOf = (f) => { ctx.font = f; ctx.letterSpacing = ls; return ctx.measureText(s).width; };
+                            if (sz0 && wOf(font) > maxW) {
+                                let sz = sz0;
+                                while (sz > sz0 * 0.65 && wOf(font.replace(/[\d.]+px/, sz + 'px')) > maxW) sz -= 1;
+                                font = font.replace(/[\d.]+px/, sz + 'px');
+                                while (s.length > 1 && wOf(font) > maxW) s = s.slice(0, -1).trimEnd();
+                                if (s !== s0) s += '…';
+                            }
+                        }
                         ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.letterSpacing = ls;
                         if (!isLight) { ctx.shadowColor = 'rgba(0,12,32,0.30)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2; }
                         ctx.fillText(s, x, y);
@@ -3916,7 +4026,7 @@
                     const logoSz = 58, brandX = PW - PADX - brandW, logoX = brandX - 16 - logoSz, logoY = hdrMid - logoSz/2;
                     if (logoImg) {
                         ctx.save();
-                        rr(ctx, logoX, logoY, logoSz, logoSz, 16); ctx.clip();
+                        ctx.beginPath(); ctx.arc(logoX + logoSz/2, logoY + logoSz/2, logoSz/2, 0, Math.PI*2); ctx.clip();
                         ctx.fillStyle = '#ffffff'; ctx.fillRect(logoX, logoY, logoSz, logoSz);
                         ctx.drawImage(logoImg, logoX, logoY, logoSz, logoSz);
                         ctx.restore();
@@ -3926,7 +4036,7 @@
 
                     // ── HERO ──
                     const heroY = HDR_H;
-                    tx(fit(d.city, CW - 330, F(900, 74)), PADX, heroY, F(900, 74), T.text, 'left', 'top', '-1px');
+                    tx(d.city, PADX, heroY, F(900, 74), T.text, 'left', 'top', '-1px', CW - 330);
                     tx(d.current.__desc || '', PADX, heroY + 96, F(800, 34), T.text, 'left', 'top');
 
                     // Dev anlık sıcaklık (sitedeki "Şu an" değeriyle birebir aynı)
@@ -4092,7 +4202,7 @@
                         hline(cx, cx + cellW - (col === 0 ? 30 : 0), cy0);
                         em(it.icon, cx + 22, cy0 + DETAIL_ROW/2, 40);
                         tx(it.label, cx + 70, cy0 + DETAIL_ROW/2 - 18, F(800, 15), T.sub, 'left', 'middle', '2px');
-                        tx(fit(it.val, cellW - 70 - 40, F(900, 31)), cx + 70, cy0 + DETAIL_ROW/2 + 14, F(900, 31), T.text, 'left', 'middle');
+                        tx(it.val, cx + 70, cy0 + DETAIL_ROW/2 + 14, F(900, 31), T.text, 'left', 'middle', '0px', cellW - 70 - 40);
                     });
                     y = dt0 + DETAIL_ROWS * DETAIL_ROW;
 
@@ -4113,7 +4223,7 @@
                         const txX = PADX + 100;
                         tx(it.title.toLocaleUpperCase('tr-TR'), txX, ry + 24, F(800, 15), T.sub, 'left', 'middle', '2px');
                         tx(it.level, txX, ry + 54, F(900, 30), it.color, 'left', 'middle');
-                        tx(fit(it.desc, barX - txX - 24, F(600, 19)), txX, ry + 88, F(600, 19), T.sub, 'left', 'middle');
+                        tx(it.desc, txX, ry + 88, F(600, 19), T.sub, 'left', 'middle', '0px', barX - txX - 24);
                         // skor çubuğu
                         const sc = Math.max(0, Math.min(100, Number(it.score) || 0));
                         ctx.save(); ctx.fillStyle = T.faint; rr(ctx, barX, cy - 7, barW, 14, 7); ctx.fill();
@@ -4129,11 +4239,11 @@
                     sumLines.forEach((ln, i) => tx(ln, PADX, of0 + 30 + i*38, F(800, 27), T.text, 'left', 'middle'));
                     const rowsY = of0 + 30 + sumLines.length * 38 + 22;
                     tx('ÜST', PADX, rowsY, F(800, 15), T.sub, 'left', 'middle', '2px');
-                    tx(fit(d.outfitInfo.top, CW - 100, F(700, 26)), PADX + 100, rowsY, F(700, 26), T.text, 'left', 'middle');
+                    tx(d.outfitInfo.top, PADX + 100, rowsY, F(700, 26), T.text, 'left', 'middle', '0px', CW - 100);
                     tx('ALT', PADX, rowsY + 44, F(800, 15), T.sub, 'left', 'middle', '2px');
-                    tx(fit(d.outfitInfo.bottom, CW - 100, F(700, 26)), PADX + 100, rowsY + 44, F(700, 26), T.text, 'left', 'middle');
+                    tx(d.outfitInfo.bottom, PADX + 100, rowsY + 44, F(700, 26), T.text, 'left', 'middle', '0px', CW - 100);
                     const noteY = rowsY + 94;
-                    tx(fit('🎨 ' + d.outfitInfo.colorNote, CW, F(600, 19)), PADX, noteY, F(600, 19), T.sub, 'left', 'middle');
+                    tx('🎨 ' + d.outfitInfo.colorNote, PADX, noteY, F(600, 19), T.sub, 'left', 'middle', '0px', CW);
                     (d.outfitInfo.colors || []).forEach((c, i) => {
                         const scx = PADX + 20 + i * 52, scy = noteY + 40;
                         ctx.save();
@@ -4146,18 +4256,22 @@
                     y = of0 + OUTFIT_H;
 
                     // ── ALT BİLGİ ──
-                    const fy = TOTAL_H - 62;
-                    hline(PADX, PW - PADX, fy - 30);
-                    const saatStr = now.toLocaleTimeString('tr-TR', { hour:'2-digit', minute:'2-digit' });
-                    const pLogo = 40;
+                    const fy = TOTAL_H - 84;
+                    hline(PADX, PW - PADX, fy - 32);
+                    const pLogo = 46;
                     if (portalLogoImg) {
-                        ctx.save(); rr(ctx, PADX, fy - pLogo/2, pLogo, pLogo, 11); ctx.clip();
-                        ctx.fillStyle = '#ffffff'; ctx.fillRect(PADX, fy - pLogo/2, pLogo, pLogo);
-                        ctx.drawImage(portalLogoImg, PADX, fy - pLogo/2, pLogo, pLogo);
-                        ctx.restore();
+                        const lx = PADX, ly = fy - pLogo/2;
+                        ctx.save(); ctx.shadowColor = 'rgba(0,8,24,0.45)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+                        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(lx + pLogo/2, fy, pLogo/2, 0, Math.PI*2); ctx.fill(); ctx.restore();
+                        ctx.save(); ctx.beginPath(); ctx.arc(lx + pLogo/2, fy, pLogo/2, 0, Math.PI*2); ctx.clip();
+                        ctx.drawImage(portalLogoImg, lx, ly, pLogo, pLogo); ctx.restore();
                     }
-                    tx('mugol-portal.github.io', PADX + (portalLogoImg ? pLogo + 14 : 0), fy, F(800, 20), T.text, 'left', 'middle', '0.5px');
-                    tx(`Oluşturuldu: ${saatStr}`, PW - PADX, fy, F(700, 18), T.sub, 'right', 'middle');
+                    const ptx = PADX + (portalLogoImg ? pLogo + 14 : 0);
+                    tx('MuGöl PORTAL', ptx, fy - 10, F(900, 25), T.text, 'left', 'middle');
+                    tx('mugol-portal.github.io', ptx, fy + 16, F(700, 14), T.sub, 'left', 'middle', '0.5px');
+                    tx('VERİ KAYNAKLARI', PW - PADX, fy - 10, F(800, 12), T.acc, 'right', 'middle', '3px');
+                    tx('OpenWeatherMap · Open-Meteo', PW - PADX, fy + 14, F(700, 16), T.sub, 'right', 'middle');
+                    tx('Konum: © OpenStreetMap katkıcıları', PW - PADX, TOTAL_H - 22, F(600, 13), T.sub, 'right', 'middle');
 
                     return fc.toDataURL('image/png');
                 }
