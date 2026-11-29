@@ -2786,25 +2786,54 @@
             { name: 'Güneydoğu Anadolu Bölgesi', emoji: '🌵', color: '#ef4444', bgImage: 'arkaplan/guneydogu-anadolu.png', cities: ['Gaziantep', 'Diyarbakır', 'Şanlıurfa', 'Mardin', 'Batman', 'Siirt', 'Kilis', 'Adıyaman', 'Şırnak'] }
         ];
 
+        // Bölgesel liste de il ekranıyla AYNI güncel kaynağı kullanır (OpenWeatherMap gözlemi).
+        // OWM başarısız olursa (limit/ağ) Open-Meteo modeline düşer. 10 dk önbellek istek sayısını azaltır.
+        const simpleWeatherCache = {};
         async function fetchCityWeatherSimple(cityName) {
+            const hit = simpleWeatherCache[cityName];
+            if (hit && Date.now() - hit.t < 600000) return hit.v;
             const [lat, lon] = cityCoords[cityName];
-            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
-            for (let attempt = 0; attempt < 3; attempt++) {
-                try {
-                    if (attempt > 0) await new Promise(res => setTimeout(res, 400 * attempt));
-                    const res = await fetch(url);
-                    if (!res.ok) continue;
-                    const d = await res.json();
-                    const code = d.current.weather_code;
-                    const maxTemp = d.daily && d.daily.temperature_2m_max ? Math.round(d.daily.temperature_2m_max[0]) : null;
-                    const minTemp = d.daily && d.daily.temperature_2m_min ? Math.round(d.daily.temperature_2m_min[0]) : null;
-                    const humidity = (d.current.relative_humidity_2m !== undefined) ? Math.round(d.current.relative_humidity_2m) : null;
-                    const feelsLike = (d.current.apparent_temperature !== undefined) ? Math.round(d.current.apparent_temperature) : null;
-                    const windSpeed = (d.current.wind_speed_10m !== undefined) ? Math.round(d.current.wind_speed_10m) : null;
-                    return { city: cityName, temp: Math.round(d.current.temperature_2m), maxTemp, minTemp, humidity, feelsLike, windSpeed, code, icon: getWeatherIcon(code), desc: getWeatherDesc(code) };
-                } catch (_) { /* retry */ }
+            const meteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+            const owmUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${OPENWEATHER_API_KEY}&units=metric&lang=tr`;
+            const getJson = async (url) => {
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    try {
+                        if (attempt > 0) await new Promise(res => setTimeout(res, 400 * attempt));
+                        const res = await fetch(url);
+                        if (res.ok) return await res.json();
+                        if (res.status === 401 || res.status === 429) return null;
+                    } catch (_) { /* retry */ }
+                }
+                return null;
+            };
+            const [meteo, owm] = await Promise.all([getJson(meteoUrl), getJson(owmUrl)]);
+            let result = null;
+            const maxTemp = meteo && meteo.daily && meteo.daily.temperature_2m_max ? Math.round(meteo.daily.temperature_2m_max[0]) : null;
+            const minTemp = meteo && meteo.daily && meteo.daily.temperature_2m_min ? Math.round(meteo.daily.temperature_2m_min[0]) : null;
+            if (owm && owm.main && owm.weather && owm.weather[0]) {
+                const code = mapOpenWeatherToCode(owm.weather[0].id);
+                const temp = Math.round(owm.main.temp);
+                result = {
+                    city: cityName, temp,
+                    maxTemp: maxTemp !== null ? Math.max(maxTemp, temp) : null,
+                    minTemp: minTemp !== null ? Math.min(minTemp, temp) : null,
+                    humidity: Math.round(owm.main.humidity),
+                    feelsLike: Math.round(owm.main.feels_like),
+                    windSpeed: Math.round((owm.wind ? owm.wind.speed : 0) * 3.6),
+                    code, icon: getWeatherIcon(code), desc: getWeatherDesc(code)
+                };
+            } else if (meteo && meteo.current) {
+                const c = meteo.current, code = c.weather_code;
+                result = {
+                    city: cityName, temp: Math.round(c.temperature_2m), maxTemp, minTemp,
+                    humidity: c.relative_humidity_2m !== undefined ? Math.round(c.relative_humidity_2m) : null,
+                    feelsLike: c.apparent_temperature !== undefined ? Math.round(c.apparent_temperature) : null,
+                    windSpeed: c.wind_speed_10m !== undefined ? Math.round(c.wind_speed_10m) : null,
+                    code, icon: getWeatherIcon(code), desc: getWeatherDesc(code)
+                };
             }
-            return null;
+            if (result) simpleWeatherCache[cityName] = { t: Date.now(), v: result };
+            return result;
         }
 
         // ─── UYDU SEKMESİ: Windy harita + katman geçişi ───
@@ -3415,13 +3444,16 @@
                 } catch(_) {}
 
                 // Logo
-                const logoImg = await new Promise(res => {
+                // Logolar: yerel logo.png = MuGöl Hava Durumu, ana siteden logo.png = MuGöl PORTAL
+                const loadLogo = (src) => new Promise(res => {
                     const img = new Image();
                     img.crossOrigin = 'anonymous';
                     img.onload = () => res(img);
                     img.onerror = () => res(null);
-                    img.src = './logo.png';
+                    img.src = src;
                 });
+                const logoImg = await loadLogo('./logo.png');
+                const portalLogoImg = await loadLogo('https://mugol-portal.github.io/logo.png');
 
                 // Bölge arka plan görseli (varsa) — yoksa sorunsuzca mevcut düz gradyan arka plana geri döner
                 const regionBgImg = await new Promise(res => {
@@ -3441,171 +3473,20 @@
                 const pages = [allCities];
                 const totalPages = 1;
 
-                function drawAndDownload(cities, pageNum, theme='dark', layout='card') {
-                    // ═══════════════════════════════════════════════
-                    //  4 kolonlu kart ızgarası (referans görseldeki gibi) YA DA basit liste görünümü
-                    //  Üstte: tarih + bölge başlığı · sağ üstte: Logo + "MuGöl Hava Durumu"
-                    //  Altta: reklam yerine gerçek verilerden üretilen HAVA UYARILARI
-                    // ═══════════════════════════════════════════════
-                    const PW   = 1080;
-                    const PADX = 36;
-                    const PADY = 16;
-                    const COLS = 3;
-                    const GAP  = 12;
-                    const ROWS = (layout === 'list' || layout === 'table') ? cities.length : Math.ceil(cities.length / COLS);
-                    const LIST_W_RATIO = 0.60; // liste kutuları daha da dar ve ortalanmış
-                    const TABLE_W_RATIO = 0.60; // tek panel tablo görünümü daha dar ve ortalanmış
-                    const CARD_W = layout === 'list' ? Math.floor((PW - PADX*2) * LIST_W_RATIO)
-                                 : layout === 'table' ? Math.floor((PW - PADX*2) * TABLE_W_RATIO)
-                                 : Math.floor((PW - PADX*2 - GAP*(COLS-1)) / COLS);
-                    const LIST_X_OFFSET = (layout === 'list' || layout === 'table') ? Math.floor(((PW - PADX*2) - CARD_W) / 2) : 0;
-
-                    const isLight = theme === 'light';
-                    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-                    const hasBg = !!regionBgImg;
-
-                    const hexToRgb = hex => [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
-                    const [rc,gc,bc] = hexToRgb(region.color);
+                function drawAndDownload(cities, pageNum, theme='dark') {
+                    // ═══ MuGöl Hava — Bölgesel Poster v4 (kartsız) ═══
+                    // Fotoğraf zemin + yumuşak perdeler, kutusuz liste (ince çizgilerle), kutusuz yaşam tavsiyeleri.
+                    const PW = 1080, TOTAL_H = 1350, PADX = 64, CW = PW - PADX*2;
+                    const HDR_H = 226, LIFE_H = 0, FOOT_H = 96;
                     const accent = region.color;
-                    const accentSoft = `rgba(${rc},${gc},${bc},`;
+                    const hx = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+                    const rgba = (h,a) => { const A = hx(h); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; };
+                    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+                    const accText = (() => { const A = hx(accent); return `rgb(${A.map(v => Math.round(v + (255 - v) * 0.38)).join(',')})`; })();
 
-                    const clr = {
-                        bg1: isLight ? '#f0f4fa' : '#090f1e',
-                        bg2: isLight ? '#e2e9f5' : '#0b1628',
-                        bg3: isLight ? '#d8e2f0' : '#060a14',
-                        dotColor: isLight ? 'rgba(0,0,0,0.03)' : 'rgba(255,255,255,0.018)',
-                        // Fotoğraf arka plan varken kartlar ÇOK şeffaf (yalnızca hafif ton) —
-                        // fotoğraf yoksa eski davranış (dolgun kart) aynen korunur.
-                        cardBg: hasBg
-                            ? (isLight ? 'rgba(255,255,255,0.22)' : 'rgba(4,7,14,0.62)')
-                            : (isLight ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.04)'),
-                        cardBorder: hasBg
-                            ? (isLight ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.16)')
-                            : (isLight ? 'rgba(0,0,0,0.08)' : 'rgba(148,197,255,0.10)'),
-                        cityName: isLight ? '#0f1f3a' : '#ecf3ff',
-                        maxTempColor: isLight ? '#1e293b' : '#ffffff',
-                        headerBg: hasBg ? 'rgba(4,8,16,0.66)' : (isLight ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.45)'),
-                        regionName: hasBg ? '#ffffff' : (isLight ? '#0f1f3a' : '#f0f6ff'),
-                        dateSubtitle: hasBg ? 'rgba(230,240,255,0.75)' : (isLight ? 'rgba(30,50,90,0.62)' : 'rgba(210,225,248,0.62)'),
-                        dateCardBg: hasBg ? 'rgba(0,0,0,0.28)' : (isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)'),
-                        footerBg: hasBg ? 'rgba(3,6,13,0.72)' : (isLight ? 'rgba(0,0,0,0.05)' : 'rgba(0,0,0,0.50)'),
-                        footerBrand: hasBg ? '#ffffff' : (isLight ? '#0f1f3a' : '#ffffff'),
-                        footerUrl: hasBg ? 'rgba(230,240,255,0.65)' : (isLight ? 'rgba(30,50,90,0.48)' : 'rgba(175,198,230,0.48)'),
-                        shineStart: isLight ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.07)',
-                    };
-
-                    const ALERT_COLORS = {
-                        danger:  { bar: '#ef4444', bg: isLight ? 'rgba(239,68,68,0.08)'  : 'rgba(239,68,68,0.14)'  },
-                        warning: { bar: '#f59e0b', bg: isLight ? 'rgba(245,158,11,0.08)' : 'rgba(245,158,11,0.14)' },
-                        info:    { bar: '#3b82f6', bg: isLight ? 'rgba(59,130,246,0.08)' : 'rgba(59,130,246,0.14)' },
-                        success: { bar: '#10b981', bg: isLight ? 'rgba(16,185,129,0.08)' : 'rgba(16,185,129,0.14)' },
-                    };
-
-                    // ── Bölge uyarılarını GERÇEK verilerden üret (sabit eşikler mevcut generateWeatherAlerts ile aynı) ──
-                    function generateRegionAlerts(list) {
-                        const out = [];
-                        let hottest=null, driest=null, windiest=null, stormCity=null, heavyRainCity=null, snowCity=null, fogCity=null;
-                        list.forEach(c => {
-                            const feels = (typeof c.feelsLike === 'number') ? c.feelsLike : c.tempNow;
-                            if (typeof feels === 'number') {
-                                const best = hottest ? ((typeof hottest.feelsLike === 'number') ? hottest.feelsLike : hottest.tempNow) : null;
-                                if (best === null || feels > best) hottest = c;
-                            }
-                            if (typeof c.humidity === 'number' && (!driest || c.humidity < driest.humidity)) driest = c;
-                            if (typeof c.windSpeed === 'number' && (!windiest || c.windSpeed > windiest.windSpeed)) windiest = c;
-                            if (typeof c.code === 'number') {
-                                if (c.code === 95 && !stormCity) stormCity = c;
-                                else if (c.code >= 80 && c.code < 95 && !heavyRainCity) heavyRainCity = c;
-                                if (c.code >= 71 && c.code <= 75 && !snowCity) snowCity = c;
-                                if ((c.code === 45 || c.code === 48) && !fogCity) fogCity = c;
-                            }
-                        });
-
-                        if (stormCity) out.push({ type:'danger', icon:'⛈️', title:'Gök Gürültülü Sağanak', desc:`${stormCity.name} ve çevresinde gök gürültülü sağanak görülebilir; yıldırım riskine dikkat edin.` });
-                        else if (heavyRainCity) out.push({ type:'warning', icon:'🌧️', title:'Sağanak Yağış Uyarısı', desc:`${heavyRainCity.name} bölgesinde kuvvetli sağanak yağış bekleniyor.` });
-
-                        if (hottest) {
-                            const val = (typeof hottest.feelsLike === 'number') ? hottest.feelsLike : hottest.tempNow;
-                            if (typeof val === 'number' && val >= 35) out.push({ type:'danger', icon:'🔥', title:'Aşırı Sıcaklık Uyarısı', desc:`${hottest.name}'de hissedilen sıcaklık ${val}°C. Öğle saatlerinde uzun süre dışarıda kalmaktan kaçının.` });
-                        }
-                        if (snowCity) out.push({ type:'info', icon:'❄️', title:'Kar Yağışı', desc:`${snowCity.name} bölgesinde kar yağışı etkili olabilir, yollarda dikkatli olun.` });
-                        if (windiest && windiest.windSpeed >= 50) out.push({ type:'warning', icon:'🌪️', title:'Kuvvetli Rüzgâr', desc:`${windiest.name} çevresinde rüzgâr hızı ${windiest.windSpeed} km/s'ye ulaşabilir.` });
-                        if (fogCity) out.push({ type:'warning', icon:'🌫️', title:'Sis Uyarısı', desc:`${fogCity.name} çevresinde görüş mesafesini azaltan sis etkili olabilir.` });
-                        if (driest && driest.humidity <= 25) out.push({ type:'warning', icon:'🌵', title:'Düşük Nem Oranı', desc:`${driest.name}'de nem oranı %${driest.humidity}'e kadar düşüyor.` });
-
-                        if (out.length === 0) out.push({ type:'success', icon:'✅', title:'Bölgede Belirgin Bir Risk Yok', desc:'Seçili iller için şu an olağanüstü bir meteorolojik uyarı bulunmuyor.' });
-                        return out.slice(0, 2);
-                    }
-
-                    function wrapCanvasText(mc, text, maxWidth, maxLines) {
-                        const words = String(text).split(' ');
-                        const lines = [];
-                        let line = '';
-                        for (const w of words) {
-                            const test = line ? line + ' ' + w : w;
-                            if (mc.measureText(test).width > maxWidth && line) {
-                                lines.push(line);
-                                line = w;
-                                if (lines.length === maxLines) { line = ''; break; }
-                            } else {
-                                line = test;
-                            }
-                        }
-                        if (line) lines.push(line);
-                        return lines.slice(0, maxLines);
-                    }
-
-                    function fitFont(mc, text, startPx, minPx, maxWidth, weight) {
-                        let size = startPx;
-                        mc.font = `${weight} ${size}px 'Nunito', sans-serif`;
-                        while (mc.measureText(text).width > maxWidth && size > minPx) {
-                            size -= 1;
-                            mc.font = `${weight} ${size}px 'Nunito', sans-serif`;
-                        }
-                        return size;
-                    }
-
-                    // ── Alt bölüm artık uyarı kartı değil, sade bir marka şeridi (logo + isim + URL) ──
-                    const alerts = generateRegionAlerts(cities); // (fonksiyon korunuyor, veri artık kullanılmıyor)
-                    const FOOT_H = 96;
-
-                    // ── Kart yüksekliği: il sayısı arttıkça kademeli küçülür, hep okunaklı kalır ──
-                    // Tuval boyutu HER ZAMAN tam 1080×1350 — ne altında ne üstünde, tam.
-                    // (Instagram 4:5 dikey oranı) Kartlar, mevcut satır sayısına göre bu
-                    // sabit alanı tam dolduracak şekilde otomatik ölçeklenir.
-                    const HDR_H = 190;
-                    const TABLE_HEAD_H = 0; // başlık satırı kaldırıldı (EN YÜKSEK/EN DÜŞÜK yazmıyor)
-                    // YENİ: Bölge geneli Yaşam Tavsiyeleri + Bugün Ne Giyilmeli bölümü — footer'dan hemen önce
-                    const LIFEOUT_H = 330;
-                    const MAX_H = 1350;
-                    const TOTAL_H = MAX_H;
-                    const availableGridH = TOTAL_H - LIFEOUT_H - HDR_H - PADY*2 - FOOT_H;
-                    // Liste düzeninde önce GAP sabit kalarak kart yüksekliği hesaplanır; çok sayıda
-                    // il olduğunda (örn. 18 il) alt sınıra (32px) rağmen taşma olursa GAP kademeli
-                    // küçültülür — böylece grid asla FOOT_H alanına taşmaz ve footer her zaman görünür.
-                    let LIST_GAP = GAP;
-                    let CARD_H;
-                    if (layout === 'list') {
-                        CARD_H = clamp(Math.floor((availableGridH - LIST_GAP*(ROWS-1)) / ROWS), 26, 74);
-                        let neededH = ROWS * CARD_H + LIST_GAP * (ROWS - 1);
-                        while (neededH > availableGridH && LIST_GAP > 3) {
-                            LIST_GAP -= 1;
-                            neededH = ROWS * CARD_H + LIST_GAP * (ROWS - 1);
-                        }
-                        while (neededH > availableGridH && CARD_H > 22) {
-                            CARD_H -= 1;
-                            neededH = ROWS * CARD_H + LIST_GAP * (ROWS - 1);
-                        }
-                    } else if (layout === 'table') {
-                        // Tek panel: satırlar bitişik, aralarında boşluk yok (GAP=0), sadece ince çizgi ayırır.
-                        LIST_GAP = 0;
-                        CARD_H = clamp(Math.floor((availableGridH - TABLE_HEAD_H) / ROWS), 32, 104);
-                    } else {
-                        CARD_H = clamp(Math.floor((availableGridH - GAP*(ROWS-1)) / ROWS), 96, 272);
-                    }
-                    const GRID_GAP = layout === 'list' ? LIST_GAP : (layout === 'table' ? 0 : GAP);
-                    const GRID_CONTENT_H = layout === 'table' ? (TABLE_HEAD_H + ROWS * CARD_H) : (ROWS * (CARD_H + GRID_GAP) - GRID_GAP);
-                    const GRID_TOP_OFFSET = layout === 'table' ? Math.max(0, (availableGridH - GRID_CONTENT_H) / 4) : Math.max(0, (availableGridH - GRID_CONTENT_H) / 2);
+                    const T = { text:'#ffffff', sub:'rgba(255,255,255,0.78)', line:'rgba(255,255,255,0.40)', hot:'#ff8f85', cold:'#7cc4ff' };
+                    const F = (w,s) => `${w} ${s}px 'Nunito', sans-serif`;
+                    const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
 
                     const fc = document.createElement('canvas');
                     fc.width = PW; fc.height = TOTAL_H;
@@ -3619,821 +3500,130 @@
                         ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r);
                         ctx.closePath();
                     };
+                    const tx = (s, x, y, font, color, align='left', base='top', ls='0px') => {
+                        ctx.save();
+                        ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.letterSpacing = ls;
+                        ctx.shadowColor = 'rgba(0,8,24,0.85)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2;
+                        ctx.fillText(s, x, y);
+                        ctx.restore();
+                    };
+                    const mw = (s, font, ls='0px') => { ctx.save(); ctx.font = font; ctx.letterSpacing = ls; const w = ctx.measureText(s).width; ctx.restore(); return w; };
+                    const fit = (s, maxW, font) => {
+                        s = String(s == null ? '' : s);
+                        if (mw(s, font) <= maxW) return s;
+                        while (s.length > 1 && mw(s + '…', font) > maxW) s = s.slice(0,-1);
+                        return s + '…';
+                    };
+                    const em = (ch, x, y, size, align='center') => {
+                        ctx.save(); ctx.font = `${size}px ${EMOJI}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+                        ctx.shadowColor = 'rgba(0,8,24,0.45)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+                        ctx.fillText(ch, x, y); ctx.restore();
+                    };
+                    const hline = (x1, x2, y, color) => {
+                        ctx.save(); ctx.strokeStyle = color || T.line; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
+                    };
 
-                    // ── 1. ARKA PLAN ──
-                    // Fotoğraf varsa: NET görünsün (Instagram tarzı referans), üstüne
-                    // sadece okunabilirlik için hafif, ince bir karartma eklenir —
-                    // eski kalın gradyan katmanı fotoğraflı modda uygulanmaz.
+                    // ── ARKA PLAN: bölge fotoğrafı + perdeler ──
                     if (regionBgImg) {
-                        const ir = regionBgImg.width / regionBgImg.height;
-                        const cr = PW / TOTAL_H;
-                        let dw, dh, dx, dy;
-                        if (ir > cr) { dh = TOTAL_H; dw = dh * ir; dx = (PW - dw) / 2; dy = 0; }
-                        else { dw = PW; dh = dw / ir; dx = 0; dy = (TOTAL_H - dh) / 2; }
-                        ctx.drawImage(regionBgImg, dx, dy, dw, dh);
-
-                        // İnce, tek yönlü karartma: üstte biraz koyu (başlık okunsun),
-                        // ortada neredeyse yok, altta biraz koyu (footer/uyarı okunsun)
-                        const readability = ctx.createLinearGradient(0, 0, 0, TOTAL_H);
-                        readability.addColorStop(0,    'rgba(0,0,0,0.32)');
-                        readability.addColorStop(0.22, 'rgba(0,0,0,0.08)');
-                        readability.addColorStop(0.75, 'rgba(0,0,0,0.10)');
-                        readability.addColorStop(1,    'rgba(0,0,0,0.30)');
-                        ctx.fillStyle = readability;
-                        ctx.fillRect(0, 0, PW, TOTAL_H);
+                        const s = Math.max(PW / regionBgImg.width, TOTAL_H / regionBgImg.height);
+                        const w = regionBgImg.width * s, h = regionBgImg.height * s;
+                        ctx.drawImage(regionBgImg, (PW - w) / 2, (TOTAL_H - h) / 2, w, h);
+                        ctx.fillStyle = 'rgba(5,12,26,0.50)'; ctx.fillRect(0, 0, PW, TOTAL_H);
+                        // liste alanında okunurluk için ekstra yumuşak perde (kutu değil, zemine karışır)
+                        const listScrim = ctx.createLinearGradient(0, HDR_H, 0, TOTAL_H - LIFE_H - FOOT_H);
+                        listScrim.addColorStop(0, 'rgba(4,9,20,0)'); listScrim.addColorStop(0.3, 'rgba(4,9,20,0.30)'); listScrim.addColorStop(0.75, 'rgba(4,9,20,0.32)'); listScrim.addColorStop(1, 'rgba(4,9,20,0)');
+                        ctx.fillStyle = listScrim; ctx.fillRect(0, HDR_H, PW, TOTAL_H - LIFE_H - FOOT_H - HDR_H);
                     } else {
-                        const bg = ctx.createLinearGradient(0,0,0,TOTAL_H);
-                        bg.addColorStop(0,   clr.bg1);
-                        bg.addColorStop(0.5, clr.bg2);
-                        bg.addColorStop(1,   clr.bg3);
-                        ctx.fillStyle = bg;
-                        ctx.fillRect(0,0,PW,TOTAL_H);
+                        const bg = ctx.createLinearGradient(0, 0, 0, TOTAL_H);
+                        bg.addColorStop(0, '#0e1d36'); bg.addColorStop(0.5, '#0a1426'); bg.addColorStop(1, '#050a14');
+                        ctx.fillStyle = bg; ctx.fillRect(0, 0, PW, TOTAL_H);
+                        const g = ctx.createRadialGradient(PW*0.8, 0, 0, PW*0.8, 0, 700);
+                        g.addColorStop(0, rgba(accent, 0.30)); g.addColorStop(1, rgba(accent, 0));
+                        ctx.fillStyle = g; ctx.fillRect(0, 0, PW, 800);
                     }
+                    const topScrim = ctx.createLinearGradient(0, 0, 0, HDR_H + 160);
+                    topScrim.addColorStop(0, 'rgba(4,9,20,0.88)'); topScrim.addColorStop(1, 'rgba(4,9,20,0)');
+                    ctx.fillStyle = topScrim; ctx.fillRect(0, 0, PW, HDR_H + 160);
+                    const botStart = TOTAL_H - LIFE_H - FOOT_H - 120;
+                    const botScrim = ctx.createLinearGradient(0, botStart, 0, TOTAL_H);
+                    botScrim.addColorStop(0, 'rgba(4,9,20,0)'); botScrim.addColorStop(0.35, 'rgba(4,9,20,0.86)'); botScrim.addColorStop(1, 'rgba(3,7,16,0.96)');
+                    ctx.fillStyle = botScrim; ctx.fillRect(0, botStart, PW, TOTAL_H - botStart);
 
-                    if (!hasBg) {
-                        ctx.fillStyle = clr.dotColor;
-                        for (let gx=22; gx<PW; gx+=44) for (let gy=22; gy<TOTAL_H; gy+=44) {
-                            ctx.beginPath(); ctx.arc(gx,gy,1.2,0,Math.PI*2); ctx.fill();
-                        }
-                    }
+                    // ── BAŞLIK ──
+                    tx(`HAVA DURUMU  ·  ${gunAdi.toLocaleUpperCase('tr-TR')}`, PADX, 50, F(800, 19), accText, 'left', 'middle', '3px');
+                    const nameFont = (() => { let s = 80; while (s > 44 && mw(region.name, F(900, s), '-1px') > CW - 210) s -= 2; return F(900, s); })();
+                    tx(region.name, PADX, 86, nameFont, T.text, 'left', 'top', '-1px');
+                    ctx.save(); ctx.fillStyle = accent; rr(PADX, HDR_H - 32, 84, 6, 3); ctx.fill(); ctx.restore();
+                    tx(`${cities.length} İL · ANLIK DURUM`, PADX + 104, HDR_H - 29, F(800, 16), T.sub, 'left', 'middle', '2.5px');
 
-                    const ga1 = ctx.createRadialGradient(0,0,0,0,0,650);
-                    ga1.addColorStop(0, accentSoft+(hasBg ? '0.12)' : (isLight ? '0.18)' : '0.30)')));
-                    ga1.addColorStop(1, accentSoft+'0)');
-                    ctx.fillStyle = ga1; ctx.fillRect(0,0,PW,650);
-                    const ga2 = ctx.createRadialGradient(PW,TOTAL_H,0,PW,TOTAL_H,520);
-                    ga2.addColorStop(0, accentSoft+(isLight ? '0.10)' : '0.20)'));
-                    ga2.addColorStop(1, accentSoft+'0)');
-                    ctx.fillStyle = ga2; ctx.fillRect(0,TOTAL_H-520,PW,520);
+                    // Sağ üst: büyük gün numarası (kutusuz)
+                    const dayNum = String(new Date().getDate());
+                    const ayYil = new Date().toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }).toLocaleUpperCase('tr-TR');
+                    tx(dayNum, PW - PADX, 36, F(900, 84), T.text, 'right', 'top', '-2px');
+                    tx(ayYil, PW - PADX, 128, F(800, 15), accText, 'right', 'top', '2px');
 
-                    // ── 2. BAŞLIK — solda TARİH + bölge adı, sağ üstte Logo + "MuGöl Hava Durumu" ──
-                    ctx.fillStyle = clr.headerBg;
-                    ctx.fillRect(0, 0, PW, HDR_H);
-                    if (hasBg) {
-                        // fotoğraflı arkaplanda şeridin sınırını netleştirmek için ince geçiş gölgesi
-                        const headerEdge = ctx.createLinearGradient(0, HDR_H - 22, 0, HDR_H);
-                        headerEdge.addColorStop(0, 'rgba(0,0,0,0)');
-                        headerEdge.addColorStop(1, 'rgba(0,0,0,0.35)');
-                        ctx.fillStyle = headerEdge;
-                        ctx.fillRect(0, HDR_H - 22, PW, 22);
-                    }
+                    // ── İL LİSTESİ: kutusuz, ince çizgili ──
+                    const colNowX = PW - PADX - 215, colMaxX = PW - PADX - 105, colMinX = PW - PADX;
+                    const labY = HDR_H + 14;
+                    tx('ŞU AN', colNowX, labY, F(800, 13), T.sub, 'right', 'middle', '2px');
+                    tx('EN YÜK.', colMaxX, labY, F(800, 13), T.sub, 'right', 'middle', '2px');
+                    tx('EN DÜŞ.', colMinX, labY, F(800, 13), T.sub, 'right', 'middle', '2px');
+                    hline(PADX, PW - PADX, HDR_H + 34, accText); hline(PADX, PW - PADX, HDR_H + 36, accText);
 
-                    const stripeX = PADX, stripeY = 44, stripeH = 84;
-                    const sg = ctx.createLinearGradient(0,stripeY,0,stripeY+stripeH);
-                    sg.addColorStop(0, accent);
-                    sg.addColorStop(1, accentSoft+'0.1)');
-                    ctx.save();
-                    ctx.shadowColor = accent; ctx.shadowBlur = 28;
-                    ctx.fillStyle = sg;
-                    rr(stripeX, stripeY, 5, stripeH, 3); ctx.fill();
-                    ctx.restore();
+                    const listTop = HDR_H + 34;
+                    const listAvail = TOTAL_H - LIFE_H - FOOT_H - listTop - 14;
+                    const n = Math.max(1, cities.length);
+                    const rowH = clamp(Math.floor(listAvail / n), 38, 96);
+                    const listUsed = rowH * n;
+                    const lt0 = listTop + Math.max(0, Math.floor((listAvail - listUsed) / 2));
+                    const nameSz = clamp(Math.round(rowH * 0.46), 17, 40);
+                    const descSz = clamp(Math.round(rowH * 0.30), 14, 26);
+                    const tempSz = clamp(Math.round(rowH * 0.58), 22, 54);
+                    const smallTempSz = clamp(Math.round(rowH * 0.40), 17, 34);
+                    const iconSz = clamp(Math.round(rowH * 0.56), 22, 48);
 
-                    const pillW = 0; // sağ üstteki marka rozeti kaldırıldı — başlık artık tüm genişliği kullanabilir
-
-                    // ── tarih rozeti (kare kart) — büyük GÜN numarası + altında AY(tam) · YIL (referans görseldeki gibi) ──
-                    const dayNum = now.getDate().toString();
-                    const monFull = now.toLocaleDateString('tr-TR', { month: 'long' }).toUpperCase();
-                    const yearNum = now.getFullYear().toString();
-                    const subLine = `${monFull} · ${yearNum}`;
-
-                    const dateChipW = 96;
-                    const dateChipH = 96;
-                    const dateChipX = PW - PADX - dateChipW, dateChipY = 34;
-                    const dateTotalW = dateChipW;
-
-                    ctx.save();
-                    ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
-                    ctx.fillStyle = isLight ? '#eef2f7' : 'rgba(255,255,255,0.94)';
-                    rr(dateChipX, dateChipY, dateChipW, dateChipH, 18); ctx.fill();
-                    ctx.restore();
-                    ctx.save();
-                    ctx.strokeStyle = accentSoft+'0.55)';
-                    ctx.lineWidth = 1.5;
-                    rr(dateChipX, dateChipY, dateChipW, dateChipH, 18); ctx.stroke();
-                    ctx.restore();
-
-                    // büyük gün numarası
-                    ctx.save();
-                    ctx.fillStyle = '#0f1f3a';
-                    ctx.font = "900 40px 'Nunito', sans-serif";
-                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText(dayNum, dateChipX + dateChipW/2, dateChipY + dateChipH/2 - 12);
-                    ctx.restore();
-
-                    // alt satır: AY(tam) · YIL — kutuya sığması için otomatik küçülen font ve gerekirse harf aralığını azaltma
-                    ctx.save();
-                    ctx.fillStyle = accent;
-                    const subMaxW = dateChipW - 12;
-                    let subFs = 13;
-                    let subLetterSpacing = 0.5;
-                    ctx.font = `800 ${subFs}px 'Nunito', sans-serif`;
-                    ctx.letterSpacing = `${subLetterSpacing}px`;
-                    while (ctx.measureText(subLine).width > subMaxW && subFs > 8) {
-                        subFs -= 1;
-                        if (subFs <= 10) subLetterSpacing = 0.1;
-                        ctx.font = `800 ${subFs}px 'Nunito', sans-serif`;
-                        ctx.letterSpacing = `${subLetterSpacing}px`;
-                    }
-                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText(subLine, dateChipX + dateChipW/2, dateChipY + dateChipH/2 + 26);
-                    ctx.letterSpacing = '0px';
-                    ctx.restore();
-
-                    // bölge adı
-                    const titleText = `${region.emoji ? region.emoji + ' ' : ''}${region.name}`;
-                    let fs = 66;
-                    ctx.font = `900 ${fs}px 'Nunito', sans-serif`;
-                    const titleRightGap = 56; // tarih rozeti ile başlık metni arasında güvenli boşluk
-                    const maxNameW = PW - (stripeX + 22) - dateTotalW - titleRightGap;
-                    while (ctx.measureText(titleText).width > maxNameW && fs > 34) {
-                        fs -= 2; ctx.font = `900 ${fs}px 'Nunito', sans-serif`;
-                    }
-                    const titleTopY = 62; // logo/bölge adı biraz yukarı kaydırıldı
-                    ctx.fillStyle = clr.regionName;
-                    ctx.textBaseline = 'top';
-                    ctx.fillText(titleText, stripeX + 22, titleTopY);
-
-                    // "HAVA DURUMU" alt etiketi — küçük ama belirgin
-                    ctx.save();
-                    ctx.fillStyle = clr.regionName;
-                    ctx.globalAlpha = 0.85;
-                    ctx.font = "800 15px 'Nunito', sans-serif";
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                    ctx.letterSpacing = '3px';
-                    ctx.fillText('HAVA DURUMU', stripeX + 24, titleTopY + fs + 14);
-                    ctx.letterSpacing = '0px';
-                    ctx.restore();
-
-                    ctx.save();
-                    ctx.shadowColor = accent; ctx.shadowBlur = 10;
-                    ctx.fillStyle = accent;
-                    ctx.fillRect(stripeX + 22, titleTopY + fs + 40, 56, 4);
-                    ctx.restore();
-
-                    // (Sağ üstteki logo/marka kutusu kaldırıldı)
-
-                    // (İstatistik şeridi kaldırıldı: En Sıcak / Ortalama / En Soğuk artık gösterilmiyor)
-
-                    // başlık alt çizgisi
-                    const ll2 = ctx.createLinearGradient(0,0,PW,0);
-                    ll2.addColorStop(0,'transparent');
-                    ll2.addColorStop(0.5, accentSoft+'0.55)');
-                    ll2.addColorStop(1,'transparent');
-                    ctx.strokeStyle = ll2; ctx.lineWidth = 1;
-                    ctx.beginPath(); ctx.moveTo(0,HDR_H-1); ctx.lineTo(PW,HDR_H-1); ctx.stroke();
-
-                    // ── 3. ŞEHİR KARTLARI — İsim + Termometre, Anlık Sıcaklık, Nem, Hissedilen (referans görseldeki gibi) ──
-                    const GRID_START_Y = HDR_H + PADY + GRID_TOP_OFFSET;
-
-                    if (layout === 'card') cities.forEach((city, i) => {
-                        const col = i % COLS;
-                        const row = Math.floor(i / COLS);
-                        const cx = PADX + col * (CARD_W + GAP);
-                        const cy = GRID_START_Y + row * (CARD_H + GAP);
-
-                        // kart zemini
-                        ctx.save();
-                        ctx.fillStyle = clr.cardBg;
-                        rr(cx, cy, CARD_W, CARD_H, 18); ctx.fill();
-                        ctx.strokeStyle = clr.cardBorder;
-                        ctx.lineWidth = 1;
-                        rr(cx, cy, CARD_W, CARD_H, 18); ctx.stroke();
-                        ctx.strokeStyle = accentSoft+'0.6)';
-                        ctx.lineWidth = 3;
-                        ctx.beginPath();
-                        ctx.moveTo(cx + 18, cy + 1.5);
-                        ctx.lineTo(cx + CARD_W - 18, cy + 1.5);
-                        ctx.stroke();
-                        const shine = ctx.createLinearGradient(cx, cy, cx, cy+40);
-                        shine.addColorStop(0, clr.shineStart);
-                        shine.addColorStop(1, 'rgba(255,255,255,0)');
-                        ctx.fillStyle = shine;
-                        rr(cx, cy, CARD_W, CARD_H, 18); ctx.fill();
-                        ctx.restore();
-
-                        const padIn = Math.max(10, Math.round(CARD_W * 0.045));
-                        // Kart yüksekliğine göre 0..1 ölçek (referans yükseklik 215px'de tasarlandı)
-                        const S = clamp(CARD_H / 215, 0.6, 1.3);
-                        // İçerik referans yükseklikte kartın tamamını doldurmayabilir (az il = büyük kart).
-                        // Aradaki farkı elemanlar arası 3 boşluğa eşit dağıtarak içeriği kart boyunca yayıyoruz.
-                        const baseContentH = 16 + 22 + 6 + 38 + 8 + 20 + 24 + 18 + 12 + 10;
-                        const extraGap = Math.max(0, (CARD_H - baseContentH * S) / 3);
-
-                        // ── sol üstte gün/sıra numarası ──
-                        const idxFontSize = Math.max(9, Math.round(13 * S));
-                        ctx.fillStyle = accentSoft+'0.85)';
-                        ctx.font = `800 ${idxFontSize}px 'Nunito', sans-serif`;
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                        ctx.fillText(String(i + 1), cx + padIn, cy + padIn - 4*S);
-
-                        // ── şehir adı (üstte ortalı, belirgin) ──
-                        const nameFontSize = fitFont(ctx, city.name, Math.round(25*S), Math.max(13, Math.round(17*S)), CARD_W - padIn*2 - 30, 900);
-                        ctx.fillStyle = clr.cityName;
-                        ctx.font = `900 ${nameFontSize}px 'Nunito', sans-serif`;
-                        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-                        ctx.fillText(city.name, cx + CARD_W/2, cy + padIn - 4*S);
-
-                        // ── ortada büyük hava durumu ikonu ──
-                        const iconFontSize = Math.max(18, Math.round(38 * S));
-                        const iconY = cy + padIn + nameFontSize + 6*S;
-                        ctx.save();
-                        ctx.shadowColor = accentSoft+'0.55)'; ctx.shadowBlur = 10*S;
-                        ctx.font = `${iconFontSize}px sans-serif`;
-                        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-                        ctx.fillText(city.icon || '🌡️', cx + CARD_W/2, iconY);
-                        ctx.restore();
-
-                        // ── min sıcaklık (sol, termometre ikonlu, mavi, MIN etiketli) / maks sıcaklık (sağ, beyaz, MAKS etiketli) ──
-                        const tempRowY = iconY + iconFontSize + Math.round(8*S) + extraGap;
-                        const minFontSize = Math.max(13, Math.round(22*S));
-                        const tempLabelFontSize = Math.max(7, Math.round(9*S));
-                        ctx.save();
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                        ctx.font = `800 ${tempLabelFontSize}px 'Nunito', sans-serif`;
-                        ctx.fillStyle = '#38bdf8';
-                        ctx.letterSpacing = '0.5px';
-                        ctx.fillText('MIN', cx + padIn, tempRowY - minFontSize/2 - Math.round(6*S));
-                        ctx.letterSpacing = '0px';
-                        ctx.font = `${Math.max(12, Math.round(19*S))}px sans-serif`;
-                        ctx.fillText('🌡️', cx + padIn, tempRowY);
-                        ctx.font = `900 ${minFontSize}px 'Nunito', sans-serif`;
-                        ctx.fillStyle = '#38bdf8';
-                        const minLabel = (city.minTemp != null) ? `${city.minTemp}°` : '—';
-                        ctx.fillText(minLabel, cx + padIn + Math.round(22*S), tempRowY);
-                        ctx.restore();
-
-                        ctx.save();
-                        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                        ctx.font = `800 ${tempLabelFontSize}px 'Nunito', sans-serif`;
-                        ctx.fillStyle = clr.maxTempColor;
-                        ctx.letterSpacing = '0.5px';
-                        ctx.fillText('MAKS', cx + CARD_W - padIn, tempRowY - Math.round(34*S)/2 - Math.round(6*S));
-                        ctx.letterSpacing = '0px';
-                        ctx.restore();
-                        ctx.save();
-                        ctx.shadowColor = accentSoft+'0.5)'; ctx.shadowBlur = 10*S;
-                        ctx.fillStyle = clr.maxTempColor;
-                        ctx.font = `900 ${Math.max(18, Math.round(34*S))}px 'Nunito', sans-serif`;
-                        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                        const tempLabel = (city.maxTemp != null) ? `${city.maxTemp}°` : '—';
-                        ctx.fillText(tempLabel, cx + CARD_W - padIn, tempRowY);
-                        ctx.restore();
-
-                        // ── hava durumu açıklaması (ör. AÇIK) — orta, daha büyük ve okunaklı kapsül ──
-                        const descY = tempRowY + Math.round(16*S) + Math.round(8*S) + extraGap;
-                        const descText = (city.desc || '').toString().toUpperCase();
-                        const descFontSize = Math.max(10, Math.round(13*S));
-                        const descPillH = Math.max(17, Math.round(23*S));
-                        if (descText) {
-                            ctx.save();
-                            ctx.font = `800 ${descFontSize}px 'Nunito', sans-serif`;
-                            const descW = Math.min(ctx.measureText(descText).width + 20, CARD_W - padIn*2);
-                            ctx.fillStyle = clr.dateCardBg;
-                            rr(cx + CARD_W/2 - descW/2, descY, descW, descPillH, descPillH/2); ctx.fill();
-                            ctx.fillStyle = clr.dateSubtitle;
-                            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                            ctx.letterSpacing = '0.5px';
-                            ctx.fillText(descText, cx + CARD_W/2, descY + descPillH/2);
-                            ctx.letterSpacing = '0px';
-                            ctx.restore();
-                        }
-
-                        // ── min-max kaydırma çubuğu (slider bar) ──
-                        const barY = descY + descPillH + Math.round(12*S) + extraGap;
-                        const barX1 = cx + padIn, barX2 = cx + CARD_W - padIn;
-                        ctx.save();
-                        const barGrad = ctx.createLinearGradient(barX1, 0, barX2, 0);
-                        barGrad.addColorStop(0, '#38bdf8');
-                        barGrad.addColorStop(1, '#f97316');
-                        ctx.strokeStyle = barGrad;
-                        ctx.lineWidth = Math.max(2, 3*S);
-                        ctx.lineCap = 'round';
-                        ctx.beginPath();
-                        ctx.moveTo(barX1, barY);
-                        ctx.lineTo(barX2, barY);
-                        ctx.stroke();
-                        ctx.fillStyle = '#38bdf8';
-                        ctx.beginPath(); ctx.arc(barX1, barY, Math.max(3, 4.5*S), 0, Math.PI*2); ctx.fill();
-                        ctx.fillStyle = '#f97316';
-                        ctx.beginPath(); ctx.arc(barX2, barY, Math.max(3, 4.5*S), 0, Math.PI*2); ctx.fill();
-                        ctx.restore();
-
+                    cities.forEach((c, i) => {
+                        const ry = lt0 + i * rowH, cy = ry + rowH / 2;
+                        if (i > 0) hline(PADX, PW - PADX, ry);
+                        tx(fit(c.name, 292, F(800, nameSz)), PADX, cy, F(800, nameSz), T.text, 'left', 'middle');
+                        em(c.icon || '🌡️', PADX + 342, cy + 1, iconSz);
+                        tx(fit(c.desc, 250, F(700, descSz)), PADX + 392, cy, F(700, descSz), T.sub, 'left', 'middle');
+                        tx(c.tempNow != null ? `${c.tempNow}°` : '—', colNowX, cy, F(900, tempSz), T.text, 'right', 'middle');
+                        tx(c.maxTemp != null ? `${c.maxTemp}°` : '—', colMaxX, cy, F(800, smallTempSz), T.hot, 'right', 'middle');
+                        tx(c.minTemp != null ? `${c.minTemp}°` : '—', colMinX, cy, F(800, smallTempSz), T.cold, 'right', 'middle');
                     });
 
-                    // ── 3b. ŞEHİR LİSTESİ (basit yatay satırlar) — il adı solda, sağda SIKI grup: min° max° emoji ──
-                    if (layout === 'list') cities.forEach((city, i) => {
-                        const lx = PADX + LIST_X_OFFSET;
-                        const ly = GRID_START_Y + i * (CARD_H + GRID_GAP);
-                        const lw = CARD_W;
-
-                        // kart gövdesi
-                        ctx.save();
-                        ctx.fillStyle = clr.cardBg;
-                        rr(lx, ly, lw, CARD_H, 14); ctx.fill();
+                    // ── ALT BİLGİ ──
+                    const fTop = TOTAL_H - FOOT_H;
+                    hline(PADX, PW - PADX, fTop);
+                    const logoSz = 48, logoY = fTop + (FOOT_H - logoSz) / 2;
+                    if (logoImg) {
+                        ctx.save(); rr(PADX, logoY, logoSz, logoSz, 13); ctx.clip();
+                        ctx.fillStyle = '#fff'; ctx.fillRect(PADX, logoY, logoSz, logoSz);
+                        ctx.drawImage(logoImg, PADX, logoY, logoSz, logoSz);
                         ctx.restore();
-
-                        // güzel kart çerçevesi — bölge rengiyle uyumlu, hafif parıltılı ince gradyan hat
-                        ctx.save();
-                        ctx.shadowColor = accentSoft + '0.35)'; ctx.shadowBlur = 6;
-                        const cardBorderGrad = ctx.createLinearGradient(lx, ly, lx + lw, ly + CARD_H);
-                        cardBorderGrad.addColorStop(0, accentSoft + '0.65)');
-                        cardBorderGrad.addColorStop(0.5, clr.cardBorder);
-                        cardBorderGrad.addColorStop(1, accentSoft + '0.45)');
-                        ctx.strokeStyle = cardBorderGrad;
-                        ctx.lineWidth = 1.4;
-                        rr(lx, ly, lw, CARD_H, 14); ctx.stroke();
-                        ctx.restore();
-
-                        // üst kenarda kısa vurgu şeridi
-                        ctx.save();
-                        ctx.strokeStyle = accentSoft+'0.6)';
-                        ctx.lineWidth = 3;
-                        ctx.beginPath();
-                        ctx.moveTo(lx + 14, ly + 1.5);
-                        ctx.lineTo(lx + 46, ly + 1.5);
-                        ctx.stroke();
-                        ctx.restore();
-
-                        const rowPadIn = 18;
-                        const midY = ly + CARD_H/2;
-
-                        // sıra no
-                        ctx.fillStyle = accentSoft+'0.85)';
-                        ctx.font = "800 13px 'Nunito', sans-serif";
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                        ctx.fillText(String(i + 1), lx + rowPadIn, midY);
-
-                        // ── DÜZEN: İsim solda sabit başlar; açıklama isim yanında; min°/max° SAĞ KENARDA
-                        // sabit sütunlarda; emoji ise kartın ortasına yakın bir konumda durur.
-                        const rightEdge = lx + lw - rowPadIn;
-                        const cardCenterX = lx + lw/2;
-
-                        // Sağdaki sabit sıcaklık sütunları
-                        ctx.font = "900 22px 'Nunito', sans-serif";
-                        const maxColW = 52;
-                        const minMaxGap = 14;
-                        const minColW = 52;
-                        const minRightX = rightEdge;
-                        const maxRightX = minRightX - minColW - minMaxGap;
-
-                        // emoji — kartın ortasına yakın, sıcaklık sütunlarının solunda (üstüne binmez)
-                        ctx.font = "26px sans-serif";
-                        const iconStr = city.icon || '🌡️';
-                        const iconColW = 32;
-                        const iconMinGapToTemps = 20;
-                        const iconCenterX = Math.min(cardCenterX, maxRightX - maxColW - iconMinGapToTemps - iconColW/2);
-
-                        // İsim için kullanılabilir sol alan sınırı
-                        const nameX = lx + rowPadIn + 28;
-                        const descGroupLeftLimit = iconCenterX - iconColW/2 - 24; // açıklamaya ayrılan maks. alan
-                        const leftAvailW = Math.max(40, descGroupLeftLimit - nameX);
-
-                        // il adı — solda (genişliği daralan kart için otomatik küçülen font, taşmayı önler)
-                        const nameReserveW = Math.min(lw * 0.42, leftAvailW * 0.7);
-                        const nameFs = fitFont(ctx, city.name, 20, 14, nameReserveW, 900);
-                        ctx.fillStyle = clr.cityName;
-                        ctx.font = `900 ${nameFs}px 'Nunito', sans-serif`;
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                        ctx.fillText(city.name, nameX, midY);
-
-                        // hava durumu açıklaması — emojinin hemen SOLUNA yapıştırılır (sağa hizalı yazı)
-                        const descText = (city.desc || '').toString().toUpperCase();
-                        if (descText) {
-                            const descRightX = iconCenterX - iconColW/2 - 14;
-                            const descMaxAvailW = Math.max(30, descRightX - (nameX + nameReserveW));
-                            const descFs = fitFont(ctx, descText, 12, 8, descMaxAvailW, 800);
-                            ctx.font = `800 ${descFs}px 'Nunito', sans-serif`;
-                            ctx.letterSpacing = '0.4px';
-                            ctx.fillStyle = clr.dateSubtitle;
-                            ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                            ctx.fillText(descText, descRightX, midY);
-                            ctx.letterSpacing = '0px';
-                        }
-
-                        // emoji (ortaya yakın, sıcaklıkların solunda)
-                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                        ctx.save();
-                        ctx.shadowColor = accentSoft+'0.5)'; ctx.shadowBlur = 6;
-                        ctx.font = "26px sans-serif";
-                        ctx.fillText(iconStr, iconCenterX, midY);
-                        ctx.restore();
-
-                        // max sıcaklık (sabit sütun)
-                        const tempLabel = (city.maxTemp != null) ? `${city.maxTemp}°` : '—';
-                        ctx.save();
-                        ctx.shadowColor = accentSoft+'0.5)'; ctx.shadowBlur = 8;
-                        ctx.fillStyle = clr.maxTempColor;
-                        ctx.font = "900 22px 'Nunito', sans-serif";
-                        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                        ctx.fillText(tempLabel, maxRightX, midY);
-                        ctx.restore();
-
-                        // min sıcaklık (sabit sütun)
-                        const minLabel = (city.minTemp != null) ? `${city.minTemp}°` : '—';
-                        ctx.fillStyle = '#38bdf8';
-                        ctx.font = "900 22px 'Nunito', sans-serif";
-                        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                        ctx.fillText(minLabel, minRightX, midY);
-                    });
-
-                    // ── 3c. TEK PANEL TABLO GÖRÜNÜMÜ — referans: havaforum tarzı sütunlu tablo ──
-                    // Tüm iller TEK bir kutu içinde, il adı solda, "EN YÜKSEK / EN DÜŞÜK" sütun başlıklı,
-                    // sağda emoji, satırlar arası ince ayırıcı çizgi.
-                    if (layout === 'table') {
-                        const tx = PADX + LIST_X_OFFSET;
-                        const ty0 = GRID_START_Y;
-                        const tw = CARD_W;
-                        const panelH = TABLE_HEAD_H + ROWS * CARD_H;
-
-                        // panel gövdesi
-                        ctx.save();
-                        ctx.fillStyle = clr.cardBg;
-                        rr(tx, ty0, tw, panelH, 20); ctx.fill();
-                        ctx.restore();
-
-                        // panel çerçevesi
-                        ctx.save();
-                        ctx.shadowColor = accentSoft + '0.35)'; ctx.shadowBlur = 8;
-                        const panelBorderGrad = ctx.createLinearGradient(tx, ty0, tx + tw, ty0 + panelH);
-                        panelBorderGrad.addColorStop(0, accentSoft + '0.65)');
-                        panelBorderGrad.addColorStop(0.5, clr.cardBorder);
-                        panelBorderGrad.addColorStop(1, accentSoft + '0.45)');
-                        ctx.strokeStyle = panelBorderGrad;
-                        ctx.lineWidth = 1.6;
-                        rr(tx, ty0, tw, panelH, 20); ctx.stroke();
-                        ctx.restore();
-
-                        // üst kenarda kısa vurgu şeridi
-                        ctx.save();
-                        ctx.strokeStyle = accentSoft+'0.6)';
-                        ctx.lineWidth = 3;
-                        ctx.beginPath();
-                        ctx.moveTo(tx + 20, ty0 + 1.5);
-                        ctx.lineTo(tx + 60, ty0 + 1.5);
-                        ctx.stroke();
-                        ctx.restore();
-
-                        const tRowPadIn = 24;
-                        const tRightEdge = tx + tw - tRowPadIn;
-                        const tCardCenterX = tx + tw/2;
-
-                        // Sabit sütun konumları: EN DÜŞÜK / EN YÜKSEK sağ kenarda sabit sütunlar
-                        const tMinColW = 66;
-                        const tMinRightX = tRightEdge;
-                        const tMaxColW = 66;
-                        const tMaxRightX = tMinRightX - tMinColW - 38;
-
-                        // emoji — kartın ortasına yakın, sıcaklık sütunlarının solunda (üstüne binmez)
-                        const tIconColW = 40;
-                        const tIconMinGapToTemps = 26;
-                        const tIconCenterX = Math.min(tCardCenterX, tMaxRightX - tMaxColW - tIconMinGapToTemps - tIconColW/2);
-
-                        // İsim sütunu için kullanılabilir genişlik (açıklama+emoji grubuna taşmasın)
-                        const tNameX = tx + tRowPadIn;
-                        const tDescGroupLeftLimit = tIconCenterX - tIconColW/2 - 24;
-                        const tNameAvailW = Math.max(40, (tDescGroupLeftLimit - tNameX) * 0.55);
-
-                        cities.forEach((city, i) => {
-                            const rowY = ty0 + TABLE_HEAD_H + i * CARD_H;
-                            const rowMidY = rowY + CARD_H/2;
-
-                            // satır ayırıcı çizgi (ilk satırın üstü hariç, panel çerçevesiyle çakışmasın)
-                            if (i > 0) {
-                                ctx.save();
-                                ctx.strokeStyle = clr.cardBorder;
-                                ctx.lineWidth = 1;
-                                ctx.beginPath();
-                                ctx.moveTo(tx + tRowPadIn, rowY);
-                                ctx.lineTo(tx + tw - tRowPadIn, rowY);
-                                ctx.stroke();
-                                ctx.restore();
-                            }
-
-                            // il adı — solda, otomatik küçülen font (taşmayı önler)
-                            const tNameFs = fitFont(ctx, city.name, 29, 17, tNameAvailW, 900);
-                            ctx.fillStyle = clr.cityName;
-                            ctx.font = `900 ${tNameFs}px 'Nunito', sans-serif`;
-                            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                            ctx.fillText(city.name, tNameX, rowMidY);
-
-                            // hava durumu açıklaması — emojinin hemen SOLUNA yapıştırılır (sağa hizalı yazı)
-                            const tDescText = (city.desc || '').toString().toUpperCase();
-                            if (tDescText) {
-                                const tDescRightX = tIconCenterX - tIconColW/2 - 16;
-                                const tDescMaxAvailW = Math.max(30, tDescRightX - (tNameX + tNameAvailW));
-                                const tDescFs = fitFont(ctx, tDescText, 15, 9, tDescMaxAvailW, 800);
-                                ctx.font = `800 ${tDescFs}px 'Nunito', sans-serif`;
-                                ctx.letterSpacing = '0.4px';
-                                ctx.fillStyle = clr.dateSubtitle;
-                                ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                                ctx.fillText(tDescText, tDescRightX, rowMidY);
-                                ctx.letterSpacing = '0px';
-                            }
-
-                            // en yüksek (max) sıcaklık
-                            const tMaxLabel = (city.maxTemp != null) ? `${city.maxTemp}°` : '—';
-                            ctx.save();
-                            ctx.shadowColor = accentSoft+'0.5)'; ctx.shadowBlur = 8;
-                            ctx.fillStyle = clr.maxTempColor;
-                            ctx.font = "900 32px 'Nunito', sans-serif";
-                            ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                            ctx.fillText(tMaxLabel, tMaxRightX, rowMidY);
-                            ctx.restore();
-
-                            // en düşük (min) sıcaklık
-                            const tMinLabel = (city.minTemp != null) ? `${city.minTemp}°` : '—';
-                            ctx.fillStyle = '#38bdf8';
-                            ctx.font = "900 32px 'Nunito', sans-serif";
-                            ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                            ctx.fillText(tMinLabel, tMinRightX, rowMidY);
-
-                            // emoji — kartın ortasına yakın
-                            ctx.save();
-                            ctx.shadowColor = accentSoft+'0.5)'; ctx.shadowBlur = 6;
-                            ctx.font = "34px sans-serif";
-                            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                            ctx.fillText(city.icon || '🌡️', tIconCenterX, rowMidY);
-                            ctx.restore();
-                        });
                     }
-
-                    // ── YENİ: Bölge geneli Yaşam Tavsiyeleri + Bugün Ne Giyilmeli ──
-                    (function drawLifeOutfitSection() {
-                        // Bölgedeki illerin ortalama değerlerinden temsili bir hava profili çıkar
-                        const withData = cities.filter(c => c.tempNow != null);
-                        const avg = (arr) => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
-                        const avgTemp = avg(withData.map(c => c.tempNow)) ?? 20;
-                        const avgFeels = avg(withData.filter(c=>c.feelsLike!=null).map(c => c.feelsLike)) ?? avgTemp;
-                        const avgWind = avg(withData.filter(c=>c.windSpeed!=null).map(c => c.windSpeed)) ?? 10;
-                        const avgHumidity = avg(withData.filter(c=>c.humidity!=null).map(c => c.humidity)) ?? 50;
-                        const codes = withData.filter(c=>c.code!=null).map(c => c.code);
-                        const repCode = codes.length ? codes.sort((a,b)=>b-a)[0] : 1; // en "kötü" kodu temsilci al
-                        const rainProbEst = repCode >= 95 ? 90 : repCode >= 80 ? 75 : repCode >= 60 ? 65 : repCode >= 50 ? 35 : repCode >= 3 ? 20 : repCode >= 1 ? 8 : 2;
-
-                        const rInfo = getRunningScore(avgTemp, avgHumidity, avgWind, repCode);
-                        const lInfo = getLaundryIndex(avgTemp, avgHumidity, avgWind, rainProbEst);
-                        const gTips = getGardenAdvice(avgTemp, avgHumidity, avgWind, rainProbEst, repCode);
-
-                        // YENİ: Bölge geneli tahmini Hava Kalitesi — düşük rüzgar + yüksek nem kirlilik birikimini artırır
-                        let aqiScore = 2; // 1=Çok İyi .. 5=Çok Kötü
-                        if (avgWind < 8 && avgHumidity > 60) aqiScore = 3;
-                        if (avgWind < 5 && avgHumidity > 70) aqiScore = 4;
-                        if (avgWind >= 20) aqiScore = 1;
-                        if (repCode >= 60) aqiScore = Math.max(1, aqiScore - 1); // yağış havayı temizler
-                        const aqiInfo = getAqiText(aqiScore);
-
-                        // YENİ: Bölge geneli tahmini Polen/Alerji seviyesi — kuru, sıcak, az rüzgarlı/az yağışlı havada yüksek
-                        let pollenScore = 1; // 0=Düşük,1=Orta,2=Yüksek,3=Çok Yüksek
-                        if (avgTemp > 20 && avgHumidity < 55 && rainProbEst < 25) pollenScore = 2;
-                        if (avgTemp > 26 && avgHumidity < 40 && rainProbEst < 15) pollenScore = 3;
-                        if (rainProbEst >= 50 || avgHumidity > 75) pollenScore = 0;
-                        const pollenMap = [
-                            { label: 'Düşük', color: '#2dd9c9', icon: '🌼' },
-                            { label: 'Orta', color: '#fbbf24', icon: '🌼' },
-                            { label: 'Yüksek', color: '#fb923c', icon: '🌼' },
-                            { label: 'Çok Yüksek', color: '#ef4444', icon: '🌼' }
-                        ];
-                        const pollenInfo = pollenMap[pollenScore];
-
-                        // YENİ: Yaşam Tavsiyeleri + Marka şeridi artık TEK birleşik kart — ortak çerçeve/gölge
-                        // Kart artık tuvalin tam kenarına kadar yayılıyor (yanlarda boşluk kalmasın diye PADX kullanılmıyor)
-                        const boxTop = TOTAL_H - FOOT_H - LIFEOUT_H;
-                        const unifiedH = LIFEOUT_H + FOOT_H - 10; // iki panel arası boşluğu kapat, alt kenara kadar tek gövde
-                        const brandStripH = FOOT_H;
-                        const dividerY = boxTop + (unifiedH - brandStripH);
-
-                        // Okunurluk için opak mavi panel — arka plan fotoğrafı ne olursa olsun metin net kalır
-                        const BLUE_PANEL_BG = isLight ? '#eaf2fb' : '#0c1b30';
-                        const BLUE_PANEL_BORDER = isLight ? 'rgba(37,99,235,0.28)' : 'rgba(59,130,246,0.35)';
-                        const BLUE_TEXT_PRIMARY = isLight ? '#0f2a4a' : '#eaf2ff';
-                        const BLUE_TEXT_MUTED = isLight ? 'rgba(20,50,90,0.65)' : 'rgba(190,215,250,0.72)';
-                        const BLUE_ACCENT = '#3b82f6';
-
-                        // Tek gövde: tam genişlik (0'dan PW'ye), üst köşeler yuvarlak, alt köşeler tuval kenarına yakın olduğundan düz
-                        ctx.save();
-                        ctx.shadowColor = 'rgba(0,10,30,0.35)';
-                        ctx.shadowBlur = 20;
-                        ctx.shadowOffsetY = 8;
-                        ctx.fillStyle = BLUE_PANEL_BG;
-                        ctx.beginPath();
-                        ctx.moveTo(0, boxTop+20);
-                        ctx.arcTo(0, boxTop, 20, boxTop, 20);
-                        ctx.lineTo(PW-20, boxTop);
-                        ctx.arcTo(PW, boxTop, PW, boxTop+20, 20);
-                        ctx.lineTo(PW, TOTAL_H);
-                        ctx.lineTo(0, TOTAL_H);
-                        ctx.closePath();
-                        ctx.fill();
+                    const bx = PADX + (logoImg ? logoSz + 16 : 0);
+                    tx('MuGöl', bx, fTop + FOOT_H/2 - 10, F(900, 24), T.text, 'left', 'middle');
+                    tx('HAVA DURUMU', bx, fTop + FOOT_H/2 + 16, F(800, 11), accText, 'left', 'middle', '3px');
+                    const urlW = mw('mugol-portal.github.io', F(800, 19), '0.5px');
+                    if (portalLogoImg) {
+                        const plx = PW - PADX - urlW - 16 - logoSz;
+                        ctx.save(); rr(plx, logoY, logoSz, logoSz, 13); ctx.clip();
+                        ctx.fillStyle = '#fff'; ctx.fillRect(plx, logoY, logoSz, logoSz);
+                        ctx.drawImage(portalLogoImg, plx, logoY, logoSz, logoSz);
                         ctx.restore();
-                        ctx.save();
-                        ctx.strokeStyle = BLUE_PANEL_BORDER; ctx.lineWidth = 1.5;
-                        ctx.beginPath();
-                        ctx.moveTo(0, boxTop+20);
-                        ctx.arcTo(0, boxTop, 20, boxTop, 20);
-                        ctx.lineTo(PW-20, boxTop);
-                        ctx.arcTo(PW, boxTop, PW, boxTop+20, 20);
-                        ctx.lineTo(PW, TOTAL_H);
-                        ctx.moveTo(0, boxTop+20);
-                        ctx.lineTo(0, TOTAL_H);
-                        ctx.stroke();
-                        ctx.restore();
-
-                        const inPad = PADX + 24;
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                        ctx.font = "900 20px 'Nunito', sans-serif";
-                        ctx.fillStyle = BLUE_TEXT_PRIMARY;
-                        ctx.fillText('🌿 Bölge Yaşam Tavsiyeleri', inPad, boxTop+18);
-
-                        // İçerik yüksekliğini önceden hesapla; boşluk varsa aralıkları büyüterek doldur (üstte kayma olmasın).
-                        const tipCount = Math.min(2, gTips.length);
-                        const naturalContentH = 40 + 112 + 12 + 62 + 10 + 22 + 22 + (tipCount > 1 ? 19 : 0) + 8;
-                        const availableContentH = dividerY - boxTop;
-                        const extraSlack = Math.max(0, availableContentH - naturalContentH);
-                        // Fazla boşluğu 3 ana boşluk noktasına (üst, orta, alt) dağıt
-                        const gapBoost = extraSlack / 3;
-
-                        // Koşu & Çamaşır — genişletilmiş mini kartlar, renk kodlu ilerleme çubuğu ve entegre ikon rozeti
-                        const miniW = (PW-inPad*2-16)/2, miniH = 112, miniY = boxTop+40+gapBoost;
-                        const levelColor = (score) => score >= 80 ? '#2dd9c9' : score >= 60 ? '#38bdf8' : score >= 40 ? '#fbbf24' : score >= 20 ? '#fb923c' : '#ef4444';
-                        [
-                            { icon: rInfo.icon, title: 'KOŞU & YÜRÜYÜŞ', label: rInfo.label, score: rInfo.score },
-                            { icon: lInfo.icon, title: 'ÇAMAŞIR KURUTMA', label: lInfo.label, score: lInfo.score }
-                        ].forEach((it,i) => {
-                            const mx = inPad+i*(miniW+16);
-                            const mColor = levelColor(it.score);
-
-                            // Tıklanabilir kart hissi: belirgin gölge + hafif kenarlık
-                            ctx.save();
-                            ctx.shadowColor = 'rgba(0,10,30,0.28)';
-                            ctx.shadowBlur = 12;
-                            ctx.shadowOffsetY = 4;
-                            ctx.fillStyle = isLight ? 'rgba(59,130,246,0.08)' : 'rgba(59,130,246,0.13)';
-                            rr(mx, miniY, miniW, miniH, 16); ctx.fill();
-                            ctx.restore();
-                            ctx.save();
-                            ctx.strokeStyle = mColor+'55';
-                            ctx.lineWidth = 1.4;
-                            rr(mx, miniY, miniW, miniH, 16); ctx.stroke();
-                            ctx.restore();
-
-                            // İkon rozeti — renkle entegre dairesel arka plan
-                            const badgeR = 19, badgeCx = mx+17+badgeR/1.4, badgeCy = miniY+23;
-                            ctx.save();
-                            ctx.fillStyle = mColor+'2a';
-                            ctx.beginPath(); ctx.arc(badgeCx, badgeCy, badgeR, 0, Math.PI*2); ctx.fill();
-                            ctx.restore();
-                            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                            ctx.font = '21px sans-serif';
-                            ctx.fillText(it.icon, badgeCx, badgeCy+1);
-
-                            // Başlık
-                            ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                            ctx.font = "800 10px 'Nunito', sans-serif";
-                            ctx.fillStyle = BLUE_TEXT_MUTED;
-                            ctx.letterSpacing = '0.5px';
-                            ctx.fillText(it.title, mx+16, miniY+40);
-                            ctx.letterSpacing = '0px';
-
-                            // Büyük yüzde — kendi satırında (22px font ~26px yükseklik kaplar)
-                            ctx.font = "900 22px 'Nunito', sans-serif";
-                            ctx.fillStyle = mColor;
-                            ctx.fillText(`%${it.score}`, mx+16, miniY+54);
-
-                            // Durum etiketi — yüzdenin net altında, örtüşme olmayacak şekilde
-                            ctx.font = "700 11px 'Nunito', sans-serif";
-                            ctx.fillStyle = BLUE_TEXT_PRIMARY;
-                            ctx.fillText(it.label, mx+16, miniY+82);
-
-                            // Renk kodlu ilerleme çubuğu — durumu (Mükemmel/İyi/Orta/Zayıf) görsel olarak özetler, en altta kendi alanında
-                            const barX = mx+16, barW = miniW-32, barTrackY = miniY+miniH-12;
-                            ctx.save();
-                            ctx.strokeStyle = isLight ? 'rgba(15,45,80,0.10)' : 'rgba(255,255,255,0.12)';
-                            ctx.lineWidth = 5;
-                            ctx.lineCap = 'round';
-                            ctx.beginPath(); ctx.moveTo(barX, barTrackY); ctx.lineTo(barX+barW, barTrackY); ctx.stroke();
-                            ctx.restore();
-                            ctx.save();
-                            ctx.strokeStyle = mColor;
-                            ctx.lineWidth = 5;
-                            ctx.lineCap = 'round';
-                            ctx.shadowColor = mColor+'80';
-                            ctx.shadowBlur = 7;
-                            ctx.beginPath(); ctx.moveTo(barX, barTrackY); ctx.lineTo(barX+barW*(it.score/100), barTrackY); ctx.stroke();
-                            ctx.restore();
-                        });
-
-                        // Polen/Alerji & Hava Kalitesi — Koşu/Çamaşır ile aynı stilde iki mini kart
-                        const secondRowY = miniY+miniH+12+gapBoost;
-                        const secondRowH = 62;
-                        [
-                            { icon: pollenInfo.icon, title: 'POLEN / ALERJİ', label: pollenInfo.label, color: pollenInfo.color, isPct: false },
-                            { icon: aqiInfo.icon, title: 'HAVA KALİTESİ', label: aqiInfo.text, color: aqiInfo.ringColor, isPct: false }
-                        ].forEach((it,i) => {
-                            const mx = inPad+i*(miniW+16);
-                            const mColor = it.color;
-
-                            ctx.save();
-                            ctx.shadowColor = 'rgba(0,10,30,0.28)';
-                            ctx.shadowBlur = 12;
-                            ctx.shadowOffsetY = 4;
-                            ctx.fillStyle = isLight ? 'rgba(59,130,246,0.08)' : 'rgba(59,130,246,0.13)';
-                            rr(mx, secondRowY, miniW, secondRowH, 15); ctx.fill();
-                            ctx.restore();
-                            ctx.save();
-                            ctx.strokeStyle = mColor+'55';
-                            ctx.lineWidth = 1.4;
-                            rr(mx, secondRowY, miniW, secondRowH, 15); ctx.stroke();
-                            ctx.restore();
-
-                            const badgeR = 16, badgeCx = mx+15+badgeR/1.4, badgeCy = secondRowY+secondRowH/2;
-                            ctx.save();
-                            ctx.fillStyle = mColor+'2a';
-                            ctx.beginPath(); ctx.arc(badgeCx, badgeCy, badgeR, 0, Math.PI*2); ctx.fill();
-                            ctx.restore();
-                            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                            ctx.font = '18px sans-serif';
-                            ctx.fillText(it.icon, badgeCx, badgeCy+1);
-
-                            const txX = badgeCx+badgeR+13;
-                            ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                            ctx.font = "800 9px 'Nunito', sans-serif";
-                            ctx.fillStyle = BLUE_TEXT_MUTED;
-                            ctx.letterSpacing = '0.5px';
-                            ctx.fillText(it.title, txX, secondRowY+14);
-                            ctx.letterSpacing = '0px';
-                            ctx.font = "900 15px 'Nunito', sans-serif";
-                            ctx.fillStyle = mColor;
-                            ctx.fillText(it.label, txX, secondRowY+29);
-                        });
-
-                        // Tarım & Bahçe Tavsiyesi — kısa öneri listesi
-                        const gardenY = secondRowY+secondRowH+10+gapBoost;
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                        ctx.font = "900 14px 'Nunito', sans-serif";
-                        ctx.fillStyle = BLUE_TEXT_PRIMARY;
-                        ctx.fillText('🪴 Tarım & Bahçe Tavsiyesi', inPad, gardenY);
-
-                        let gTipY = gardenY+22;
-                        gTips.slice(0,2).forEach(tip => {
-                            ctx.font = '13px sans-serif';
-                            ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                            ctx.fillText(tip.icon, inPad, gTipY);
-                            ctx.font = "600 11px 'Nunito', sans-serif";
-                            ctx.fillStyle = BLUE_TEXT_MUTED;
-                            let tipTxt = tip.text;
-                            const maxTipW = PW-inPad*2-26;
-                            while (ctx.measureText(tipTxt).width > maxTipW && tipTxt.length > 10) tipTxt = tipTxt.slice(0,-1);
-                            if (tipTxt !== tip.text) tipTxt = tipTxt.trimEnd() + '…';
-                            ctx.fillText(tipTxt, inPad+20, gTipY+1);
-                            gTipY += 19;
-                        });
-
-                        // ── Ayraç çizgisi + Marka şeridi (artık aynı kartın alt bölümü) ──
-                        ctx.save();
-                        ctx.strokeStyle = BLUE_PANEL_BORDER; ctx.lineWidth = 1;
-                        ctx.beginPath(); ctx.moveTo(inPad, dividerY); ctx.lineTo(PW-inPad, dividerY); ctx.stroke();
-                        ctx.restore();
-
-                        const footLogoSz = 40;
-                        const footLcx = inPad, footLcy = dividerY + (brandStripH - footLogoSz)/2;
-                        if (logoImg) {
-                            ctx.save();
-                            ctx.beginPath(); rr(footLcx, footLcy, footLogoSz, footLogoSz, 11); ctx.clip();
-                            ctx.fillStyle = '#fff'; ctx.fillRect(footLcx, footLcy, footLogoSz, footLogoSz);
-                            ctx.drawImage(logoImg, footLcx, footLcy, footLogoSz, footLogoSz);
-                            ctx.restore();
-                            ctx.strokeStyle = 'rgba(59,130,246,0.6)'; ctx.lineWidth = 1.5;
-                            rr(footLcx, footLcy, footLogoSz, footLogoSz, 11); ctx.stroke();
-                        }
-
-                        const footTx = footLcx + footLogoSz + 14;
-                        ctx.fillStyle = BLUE_TEXT_PRIMARY;
-                        ctx.font = "900 19px 'Nunito', sans-serif";
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                        ctx.fillText('MuGöl', footTx, dividerY + brandStripH/2 - 10);
-                        ctx.fillStyle = BLUE_ACCENT;
-                        ctx.font = "800 9.5px 'Nunito', sans-serif";
-                        ctx.letterSpacing = '2px';
-                        ctx.fillText('HAVA DURUMU', footTx, dividerY + brandStripH/2 + 11);
-                        ctx.letterSpacing = '0px';
-
-                        ctx.fillStyle = BLUE_TEXT_MUTED;
-                        ctx.font = "600 12px 'Nunito', sans-serif";
-                        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-                        ctx.fillText('mugol-portal.github.io/mugol.havadurumu/', PW-inPad, dividerY + brandStripH/2 - 8);
-
-                        ctx.font = "600 10.5px 'Nunito', sans-serif";
-                        ctx.fillText(`Oluşturuldu: ${new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}`, PW-inPad, dividerY + brandStripH/2 + 11);
-                    })();
+                    }
+                    tx('mugol-portal.github.io', PW - PADX, fTop + FOOT_H/2 - 9, F(800, 19), T.text, 'right', 'middle', '0.5px');
+                    tx(`Oluşturuldu: ${new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}`, PW - PADX, fTop + FOOT_H/2 + 14, F(700, 14), T.sub, 'right', 'middle');
 
                     return fc.toDataURL('image/png');
                 }
 
                 // ── ÖNİZLEME MODAL ──
-                let currentLayout = 'card';
-
-                function renderPreview() {
-                    const dataUrl = drawAndDownload(pages[0], 1, 'dark', currentLayout);
+                                function renderPreview() {
+                    const dataUrl = drawAndDownload(pages[0], 1, 'dark');
                     const img = document.getElementById('png-preview-img');
                     if (img) img.src = dataUrl;
                 }
@@ -4462,28 +3652,6 @@
                             ">✕</button>
                         </div>
 
-                        <!-- Görünüm seçici -->
-                        <div style="display:flex;gap:8px;margin-bottom:14px;">
-                            <button id="layout-card-btn" style="
-                                flex:1;padding:10px 6px;border-radius:12px;border:2px solid rgba(96,200,245,0.6);
-                                background:rgba(96,200,245,0.12);color:#60c8f5;
-                                font-family:'Nunito',sans-serif;font-weight:800;font-size:0.76rem;
-                                cursor:pointer;letter-spacing:0.02em;transition:all 0.2s;
-                            ">🗂️ KART</button>
-                            <button id="layout-list-btn" style="
-                                flex:1;padding:10px 6px;border-radius:12px;border:2px solid rgba(255,255,255,0.15);
-                                background:rgba(255,255,255,0.05);color:#94a3b8;
-                                font-family:'Nunito',sans-serif;font-weight:800;font-size:0.76rem;
-                                cursor:pointer;letter-spacing:0.02em;transition:all 0.2s;
-                            ">📋 LİSTE</button>
-                            <button id="layout-table-btn" style="
-                                flex:1;padding:10px 6px;border-radius:12px;border:2px solid rgba(255,255,255,0.15);
-                                background:rgba(255,255,255,0.05);color:#94a3b8;
-                                font-family:'Nunito',sans-serif;font-weight:800;font-size:0.76rem;
-                                cursor:pointer;letter-spacing:0.02em;transition:all 0.2s;
-                            ">📊 TABLO</button>
-                        </div>
-
                         <!-- Önizleme resmi -->
                         <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);margin-bottom:14px;line-height:0;">
                             <img id="png-preview-img" style="width:100%;display:block;" />
@@ -4501,38 +3669,11 @@
                 `;
                 document.body.appendChild(modal);
 
-                // Görünüm (kart/liste/tablo) toggle mantığı
-                function setLayout(l) {
-                    currentLayout = l;
-                    const btns = {
-                        card: document.getElementById('layout-card-btn'),
-                        list: document.getElementById('layout-list-btn'),
-                        table: document.getElementById('layout-table-btn'),
-                    };
-                    Object.keys(btns).forEach(key => {
-                        const btn = btns[key];
-                        if (!btn) return;
-                        if (key === l) {
-                            btn.style.border = '2px solid rgba(96,200,245,0.7)';
-                            btn.style.background = 'rgba(96,200,245,0.15)';
-                            btn.style.color = '#60c8f5';
-                        } else {
-                            btn.style.border = '2px solid rgba(255,255,255,0.12)';
-                            btn.style.background = 'rgba(255,255,255,0.04)';
-                            btn.style.color = '#64748b';
-                        }
-                    });
-                    renderPreview();
-                }
-
-                document.getElementById('layout-card-btn').onclick = () => setLayout('card');
-                document.getElementById('layout-list-btn').onclick = () => setLayout('list');
-                document.getElementById('layout-table-btn').onclick = () => setLayout('table');
                 document.getElementById('modal-close-btn').onclick = () => modal.remove();
                 modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.remove(); });
 
                 document.getElementById('modal-download-btn').onclick = () => {
-                    const dataUrl = drawAndDownload(pages[0], 1, 'dark', currentLayout);
+                    const dataUrl = drawAndDownload(pages[0], 1, 'dark');
                     const link = document.createElement('a');
                     link.download = `${region.name.replace(/ /g,'_')}_hava.png`;
                     link.href = dataUrl;
@@ -4573,13 +3714,16 @@
                 } catch(_) {}
 
                 // Logo
-                const logoImg = await new Promise(res => {
+                // Logolar: yerel logo.png = MuGöl Hava Durumu, ana siteden logo.png = MuGöl PORTAL
+                const loadLogo = (src) => new Promise(res => {
                     const img = new Image();
                     img.crossOrigin = 'anonymous';
                     img.onload = () => res(img);
                     img.onerror = () => res(null);
-                    img.src = './logo.png';
+                    img.src = src;
                 });
+                const logoImg = await loadLogo('./logo.png');
+                const portalLogoImg = await loadLogo('https://mugol-portal.github.io/logo.png');
 
                 const now = new Date();
                 const gunAdi   = now.toLocaleDateString('tr-TR', { weekday: 'long' });
@@ -4587,28 +3731,37 @@
                 const accent = '#14b8c4';
 
                 function drawCity(theme='dark') {
-                    const PW = 1080, PADX = 44;
+                    // ═══ MuGöl Hava — Poster Tasarımı v4 ═══
+                    // Kart yok: hava durumuna göre değişen gökyüzü zemini, büyük tipografi,
+                    // ince ayraç çizgileri, çizgi grafikli saatlik tahmin, sıcaklık aralığı çubukları.
+                    const PW = 1080, PADX = 68, CW = PW - PADX*2;
                     const isLight = theme === 'light';
-                    const hexToRgb = hex => [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
-                    const [rc,gc,bc] = hexToRgb(accent);
-                    const accentSoft = `rgba(${rc},${gc},${bc},`;
+                    const code = d.current.weather_code;
+                    const kind = code >= 95 ? 'storm' : code >= 70 ? 'snow' : code >= 60 ? 'rain' : code >= 1 ? 'cloud' : 'sun';
 
-                    const clr = {
-                        bg1: isLight ? '#f0f4fa' : '#090f1e',
-                        bg2: isLight ? '#e2e9f5' : '#0b1628',
-                        bg3: isLight ? '#d8e2f0' : '#060a14',
-                        dotColor: isLight ? 'rgba(0,0,0,0.03)' : 'rgba(255,255,255,0.018)',
-                        cardBg: isLight ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.04)',
-                        cardBorder: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(148,197,255,0.10)',
-                        cityName: isLight ? '#0f1f3a' : '#f0f6ff',
-                        tempColor: isLight ? '#0f1f3a' : '#ffffff',
-                        descColor: accent,
-                        headerBg: isLight ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.25)',
-                        dateCardBg: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)',
-                        footerBrand: isLight ? '#0f1f3a' : '#ffffff',
-                        footerUrl: isLight ? 'rgba(30,50,90,0.48)' : 'rgba(175,198,230,0.48)',
-                        labelColor: isLight ? 'rgba(30,50,90,0.62)' : 'rgba(210,225,248,0.62)',
+                    // Sitedeki hero renkleriyle aynı paletler
+                    const PAL = {
+                        sun:   { c1:'#ffb27a', c2:'#ff6f4a', c3:'#7a3fbf', base:'#150d2e', glow:'#ffd9a8', acc:'#ffd08a' },
+                        rain:  { c1:'#6d8fb8', c2:'#38567f', c3:'#1a2c4d', base:'#0b1425', glow:'#9cc0ee', acc:'#8ec5ff' },
+                        snow:  { c1:'#9dbbd6', c2:'#7ea3c4', c3:'#4c6f92', base:'#1b2f45', glow:'#ffffff', acc:'#d8ecff' },
+                        storm: { c1:'#55507a', c2:'#2d2a4f', c3:'#14122a', base:'#08070f', glow:'#a99bff', acc:'#c4b5fd' },
+                        cloud: { c1:'#7fb4e6', c2:'#4a78c4', c3:'#2b3f86', base:'#0f1633', glow:'#bcdcff', acc:'#a8d4ff' },
+                    }[kind];
+
+                    const hx = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+                    const mix = (a,b,t) => { const A=hx(a), B=hx(b); return `rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`; };
+                    const rgba = (h,a) => { const A=hx(h); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; };
+
+                    const T = isLight ? {
+                        text: '#10202e', sub: 'rgba(16,32,46,0.62)', faint: 'rgba(16,32,46,0.12)', line: 'rgba(16,32,46,0.26)',
+                        acc: mix(PAL.c2, '#000000', 0.12),
+                    } : {
+                        text: '#ffffff', sub: 'rgba(255,255,255,0.74)', faint: 'rgba(255,255,255,0.18)', line: 'rgba(255,255,255,0.38)',
+                        acc: PAL.acc,
                     };
+
+                    const F = (w,s) => `${w} ${s}px 'Nunito', sans-serif`;
+                    const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
 
                     const rr = (ctx,x,y,w,h,r) => {
                         ctx.beginPath();
@@ -4619,536 +3772,392 @@
                         ctx.closePath();
                     };
 
-                    // Kartın toplam yüksekliğini içerik miktarına göre hesapla (5 gün + 8 saatlik pill + detay kartları)
-                    // NOT: Bu değerler aşağıdaki gerçek çizim akışıyla (heroY, hSectionTop, dTop, detailTop, secY zinciri)
-                    // birebir aynı formüllerle hesaplanır — sapma olursa alt bölümler taşar/kesilir.
-                    const HDR_H = 150;
-                    const HERO_H = 470;
-                    const HOURLY_TITLE_H = 44;   // başlık + boşluk (hSectionTop = secY + 44)
-                    const HOURLY_CARDS_H = 132;  // saatlik kart yüksekliği (HOURLY_H-44 eski değeriyle aynı)
-                    const DAILY_ROW_H = 68;
-                    const DAILY_TITLE_H = 44;    // başlık + boşluk (dTop = secY + 44)
-                    const DETAIL_TITLE_H = 44;   // başlık + boşluk (detailTop = secY + 44)
-                    const DETAIL_ROWS = Math.ceil(4 / 2); // detailItems 4 öğe, 2 sütun → 2 satır
-                    const DETAIL_ROW_H = 90;
-                    const DETAIL_GAP = 12;
-                    const DETAIL_H = DETAIL_ROWS * DETAIL_ROW_H + (DETAIL_ROWS - 1) * DETAIL_GAP;
-                    const LIFE_TITLE_H = 44;
-                    const LIFE_ROW_H = 76;
-                    const LIFE_GAP = 12;
-                    const LIFE_ROWS = 2; // Koşu/Yürüyüş + Çamaşır Kurutma (her zaman gösterilir)
-                    const LIFE_H = LIFE_ROWS * LIFE_ROW_H + (LIFE_ROWS - 1) * LIFE_GAP;
-                    const OUTFIT_TITLE_H = 44;
-                    const OUTFIT_H = 210;
-                    const FOOT_H = 46;
-                    const PADY_SEC = 16;
-                    const GAP_BEFORE_SECTION = 30; // her yeni section başlığından önceki boşluk (secY = ... + 30)
-
-                    const TOTAL_H = HDR_H + HERO_H + PADY_SEC
-                        + HOURLY_TITLE_H + HOURLY_CARDS_H + PADY_SEC + GAP_BEFORE_SECTION
-                        + DAILY_TITLE_H + d.dailyData.length * DAILY_ROW_H + PADY_SEC + GAP_BEFORE_SECTION
-                        + DETAIL_TITLE_H + DETAIL_H + PADY_SEC + GAP_BEFORE_SECTION
-                        + LIFE_TITLE_H + LIFE_H + PADY_SEC + GAP_BEFORE_SECTION
-                        + OUTFIT_TITLE_H + OUTFIT_H + FOOT_H;
+                    // ── Yükseklik hesabı (çizim akışıyla birebir aynı sabitler) ──
+                    const HDR_H = 150, HERO_H = 610;
+                    const SEC_GAP = 64, SEC_TITLE_H = 60;
+                    const HOURLY_H = 252;
+                    const DAILY_ROW = 78;
+                    const DETAIL_ROW = 104, DETAIL_ROWS = 2;
+                    const LIFE_ROW = 110, LIFE_ROWS = 2;
+                    const OUTFIT_H = 270;
+                    const FOOT_H = 110;
+                    const dayN = d.dailyData.length;
+                    const TOTAL_H = HDR_H + HERO_H
+                        + SEC_GAP + SEC_TITLE_H + HOURLY_H
+                        + SEC_GAP + SEC_TITLE_H + dayN * DAILY_ROW
+                        + SEC_GAP + SEC_TITLE_H + DETAIL_ROWS * DETAIL_ROW
+                        + SEC_GAP + SEC_TITLE_H + LIFE_ROWS * LIFE_ROW
+                        + SEC_GAP + SEC_TITLE_H + OUTFIT_H
+                        + FOOT_H;
 
                     const fc = document.createElement('canvas');
                     fc.width = PW; fc.height = TOTAL_H;
                     const ctx = fc.getContext('2d', { colorSpace: 'srgb' });
 
-                    // ── ARKA PLAN ──
-                    const bg = ctx.createLinearGradient(0,0,0,TOTAL_H);
-                    bg.addColorStop(0, clr.bg1); bg.addColorStop(0.5, clr.bg2); bg.addColorStop(1, clr.bg3);
-                    ctx.fillStyle = bg; ctx.fillRect(0,0,PW,TOTAL_H);
+                    // ── Yardımcılar ──
+                    const tx = (s, x, y, font, color, align='left', base='top', ls='0px') => {
+                        ctx.save();
+                        ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.letterSpacing = ls;
+                        if (!isLight) { ctx.shadowColor = 'rgba(0,12,32,0.30)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2; }
+                        ctx.fillText(s, x, y);
+                        ctx.restore();
+                    };
+                    const mw = (s, font, ls='0px') => { ctx.save(); ctx.font = font; ctx.letterSpacing = ls; const w = ctx.measureText(s).width; ctx.restore(); return w; };
+                    const em = (ch, x, y, size, align='center', base='middle') => {
+                        ctx.save();
+                        ctx.font = `${size}px ${EMOJI}`; ctx.textAlign = align; ctx.textBaseline = base;
+                        ctx.fillText(ch, x, y);
+                        ctx.restore();
+                    };
+                    const fit = (s, maxW, font) => {
+                        s = String(s == null ? '' : s);
+                        if (mw(s, font) <= maxW) return s;
+                        while (s.length > 1 && mw(s + '…', font) > maxW) s = s.slice(0,-1);
+                        return s + '…';
+                    };
+                    const wrap = (s, maxW, font, maxLines) => {
+                        const words = String(s || '').split(/\s+/).filter(Boolean);
+                        const lines = []; let cur = '';
+                        words.forEach(w => {
+                            const test = cur ? cur + ' ' + w : w;
+                            if (mw(test, font) > maxW && cur) { lines.push(cur); cur = w; } else cur = test;
+                        });
+                        if (cur) lines.push(cur);
+                        if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines-1] = fit(lines[maxLines-1] + '…', maxW, font); }
+                        return lines;
+                    };
+                    const hline = (x1, x2, y, color) => {
+                        ctx.save(); ctx.strokeStyle = color || T.line; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
+                    };
+                    const tempColor = t => t <= 0 ? '#60a5fa' : t <= 10 ? '#22d3ee' : t <= 15 ? '#2dd9c9' : t <= 20 ? '#34d399' : t <= 25 ? '#fbbf24' : t <= 30 ? '#fb923c' : '#f87171';
 
-                    ctx.fillStyle = clr.dotColor;
-                    for (let gx=22; gx<PW; gx+=44) for (let gy=22; gy<TOTAL_H; gy+=44) {
-                        ctx.beginPath(); ctx.arc(gx,gy,1.2,0,Math.PI*2); ctx.fill();
+                    // ── ARKA PLAN: hava durumuna göre gökyüzü ──
+                    const bg = ctx.createLinearGradient(0, 0, 0, TOTAL_H);
+                    if (isLight) {
+                        bg.addColorStop(0,    mix(PAL.c1, '#ffffff', 0.40));
+                        bg.addColorStop(0.10, mix(PAL.c2, '#ffffff', 0.72));
+                        bg.addColorStop(0.28, mix(PAL.c3, '#ffffff', 0.90));
+                        bg.addColorStop(0.50, '#f4f7fb');
+                        bg.addColorStop(1,    '#eaf0f6');
+                    } else {
+                        bg.addColorStop(0,    PAL.c1);
+                        bg.addColorStop(0.09, PAL.c2);
+                        bg.addColorStop(0.24, PAL.c3);
+                        bg.addColorStop(0.46, PAL.base);
+                        bg.addColorStop(1,    mix(PAL.base, '#000000', 0.35));
                     }
-                    // Üstten yumuşak vurgu ışıması
-                    const ga1 = ctx.createRadialGradient(PW/2,0,0,PW/2,0,650);
-                    ga1.addColorStop(0, accentSoft+(isLight?'0.16)':'0.26)'));
-                    ga1.addColorStop(1, accentSoft+'0)');
-                    ctx.fillStyle = ga1; ctx.fillRect(0,0,PW,650);
+                    ctx.fillStyle = bg; ctx.fillRect(0, 0, PW, TOTAL_H);
 
-                    // İkinci köşe ışıması — sağ üstten hafif ikincil glow, derinlik hissi katar
-                    const ga2 = ctx.createRadialGradient(PW*0.86,60,0,PW*0.86,60,420);
-                    ga2.addColorStop(0, accentSoft+(isLight?'0.10)':'0.14)'));
-                    ga2.addColorStop(1, accentSoft+'0)');
-                    ctx.fillStyle = ga2; ctx.fillRect(0,0,PW,520);
+                    const icx = PW - PADX - 140, icy = HDR_H + 250;
+                    const decoH = HDR_H + HERO_H + 80;
 
-                    // Alt köşeden çok hafif zıt ton — sıcaklık/karşıtlık için
-                    const ga3 = ctx.createRadialGradient(PW*0.18,TOTAL_H*0.94,0,PW*0.18,TOTAL_H*0.94,520);
-                    ga3.addColorStop(0, accentSoft+(isLight?'0.05)':'0.08)'));
-                    ga3.addColorStop(1, accentSoft+'0)');
-                    ctx.fillStyle = ga3; ctx.fillRect(0,TOTAL_H-560,PW,560);
+                    // Karlı havada beyaz metin okunurluğu için üstten hafif perde
+                    if (kind === 'snow' && !isLight) {
+                        const scrim = ctx.createLinearGradient(0, 0, 0, decoH);
+                        scrim.addColorStop(0, 'rgba(18,42,72,0.38)'); scrim.addColorStop(1, 'rgba(18,42,72,0)');
+                        ctx.fillStyle = scrim; ctx.fillRect(0, 0, PW, decoH);
+                    }
 
-                    // İnce üst vinyet — header'ı zemine yumuşak biçimde bağlar
-                    const topFade = ctx.createLinearGradient(0,0,0,HDR_H+40);
-                    topFade.addColorStop(0, isLight ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.18)');
-                    topFade.addColorStop(1, 'rgba(0,0,0,0)');
-                    ctx.fillStyle = topFade; ctx.fillRect(0,0,PW,HDR_H+40);
+                    // İkonun arkasında büyük ışık halesi
+                    const glowA = isLight ? 0.55 : (kind === 'sun' ? 0.60 : 0.34);
+                    const glow = ctx.createRadialGradient(icx, icy, 0, icx, icy, 560);
+                    glow.addColorStop(0, rgba(isLight ? '#ffffff' : PAL.glow, glowA));
+                    glow.addColorStop(0.45, rgba(isLight ? '#ffffff' : PAL.glow, glowA * 0.28));
+                    glow.addColorStop(1, rgba(PAL.glow, 0));
+                    ctx.fillStyle = glow; ctx.fillRect(0, 0, PW, decoH + 120);
 
-                    // ── ÜST BAR: tarih rozeti solda, logo+marka sağda ──
-                    ctx.fillStyle = clr.headerBg; ctx.fillRect(0,0,PW,HDR_H);
-
-                    const dateText = `${gunAdi.toUpperCase()} · ${tarihStr}`;
-                    ctx.font = "900 15px 'Nunito', sans-serif";
-                    ctx.letterSpacing = '1.5px';
-                    const dateTextW = ctx.measureText(dateText).width;
-                    ctx.letterSpacing = '0px';
-                    const dateChipH = 36, dateChipX = PADX, dateChipY = (HDR_H-dateChipH)/2;
-                    const dateChipW = dateTextW + 60;
+                    // Hava durumu parçacıkları (sabit tohumlu — önizleme ve indirilen dosya aynı)
+                    let seed = 20261129;
+                    const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
                     ctx.save();
-                    ctx.fillStyle = accentSoft+'0.16)';
-                    rr(ctx,dateChipX,dateChipY,dateChipW,dateChipH,10); ctx.fill();
-                    ctx.strokeStyle = accentSoft+'0.45)'; ctx.lineWidth = 1.3;
-                    rr(ctx,dateChipX,dateChipY,dateChipW,dateChipH,10); ctx.stroke();
-                    ctx.restore();
-                    ctx.save();
-                    ctx.beginPath(); ctx.fillStyle = accent;
-                    ctx.shadowColor = accent; ctx.shadowBlur = 8;
-                    ctx.arc(dateChipX+18, dateChipY+dateChipH/2, 4.5, 0, Math.PI*2); ctx.fill();
-                    ctx.restore();
-                    ctx.save();
-                    ctx.shadowColor = accent; ctx.shadowBlur = 6;
-                    ctx.fillStyle = accent;
-                    ctx.font = "900 15px 'Nunito', sans-serif";
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                    ctx.letterSpacing = '1.5px';
-                    ctx.fillText(dateText, dateChipX+32, dateChipY+dateChipH/2+1);
-                    ctx.letterSpacing = '0px';
+                    ctx.beginPath(); ctx.rect(0, 0, PW, decoH); ctx.clip();
+                    const pcol = isLight ? PAL.c2 : '#ffffff';
+                    if (kind === 'rain' || kind === 'storm') {
+                        const n = kind === 'storm' ? 150 : 110;
+                        ctx.lineCap = 'round';
+                        for (let i = 0; i < n; i++) {
+                            const x = rnd()*PW, y = rnd()*decoH, len = 30 + rnd()*54;
+                            ctx.strokeStyle = rgba(pcol, (isLight ? 0.10 : 0.07) + rnd()*(isLight ? 0.14 : 0.20));
+                            ctx.lineWidth = 1.5 + rnd()*1.5;
+                            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len*0.22, y + len); ctx.stroke();
+                        }
+                    } else if (kind === 'snow') {
+                        for (let i = 0; i < 90; i++) {
+                            ctx.fillStyle = rgba(isLight ? PAL.c3 : '#ffffff', (isLight ? 0.12 : 0.25) + rnd()*0.45);
+                            ctx.beginPath(); ctx.arc(rnd()*PW, rnd()*decoH, 2 + rnd()*5, 0, Math.PI*2); ctx.fill();
+                        }
+                    } else if (kind === 'cloud') {
+                        for (let i = 0; i < 6; i++) {
+                            const cx = rnd()*PW, cy = 80 + rnd()*(decoH-160), r = 190 + rnd()*170;
+                            const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+                            cg.addColorStop(0, `rgba(255,255,255,${isLight ? 0.45 : 0.16})`);
+                            cg.addColorStop(1, 'rgba(255,255,255,0)');
+                            ctx.fillStyle = cg; ctx.fillRect(cx-r, cy-r, r*2, r*2);
+                        }
+                    } else {
+                        for (let i = 0; i < 16; i++) {
+                            const br = 18 + rnd()*80;
+                            ctx.fillStyle = rgba(isLight ? '#ffffff' : PAL.glow, (isLight ? 0.35 : 0.06) + rnd()*0.08);
+                            ctx.beginPath(); ctx.arc(rnd()*PW, br + rnd()*(decoH - br*2 - 120), br, 0, Math.PI*2); ctx.fill();
+                        }
+                    }
+                    // İnce halka süsleri
+                    ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.12)';
+                    ctx.lineWidth = 2;
+                    [200, 300, 410].forEach(r => { ctx.beginPath(); ctx.arc(icx, icy, r, 0, Math.PI*2); ctx.stroke(); });
                     ctx.restore();
 
-                    const pillW = 250, pillH = 62, pillX = PW-PADX-pillW, pillY = (HDR_H-pillH)/2, pillPad = 12, pillLogoSz = 40;
-                    ctx.save();
-                    ctx.shadowColor = isLight ? 'rgba(15,45,80,0.10)' : 'rgba(0,0,0,0.3)';
-                    ctx.shadowBlur = 14;
-                    ctx.shadowOffsetY = 4;
-                    ctx.fillStyle = clr.dateCardBg;
-                    rr(ctx,pillX,pillY,pillW,pillH,18); ctx.fill();
-                    ctx.restore();
-                    ctx.save();
-                    ctx.strokeStyle = accentSoft+'0.45)'; ctx.lineWidth = 1.5;
-                    rr(ctx,pillX,pillY,pillW,pillH,18); ctx.stroke();
-                    ctx.restore();
-                    const lcx = pillX+pillPad, lcy = pillY+(pillH-pillLogoSz)/2;
+                    // ── ÜST BİLGİ: tarih solda, marka sağda ──
+                    const hdrMid = 76;
+                    tx(`${gunAdi.toLocaleUpperCase('tr-TR')} · ${tarihStr}`, PADX, hdrMid, F(800, 20), T.sub, 'left', 'middle', '3px');
+
+                    const brandW = Math.max(mw('MuGöl', F(900, 28)), mw('HAVA DURUMU', F(800, 12), '3px'));
+                    const logoSz = 58, brandX = PW - PADX - brandW, logoX = brandX - 16 - logoSz, logoY = hdrMid - logoSz/2;
                     if (logoImg) {
                         ctx.save();
-                        ctx.beginPath(); rr(ctx,lcx,lcy,pillLogoSz,pillLogoSz,11); ctx.clip();
-                        ctx.fillStyle = '#fff'; ctx.fillRect(lcx,lcy,pillLogoSz,pillLogoSz);
-                        ctx.drawImage(logoImg,lcx,lcy,pillLogoSz,pillLogoSz);
+                        rr(ctx, logoX, logoY, logoSz, logoSz, 16); ctx.clip();
+                        ctx.fillStyle = '#ffffff'; ctx.fillRect(logoX, logoY, logoSz, logoSz);
+                        ctx.drawImage(logoImg, logoX, logoY, logoSz, logoSz);
                         ctx.restore();
-                        ctx.strokeStyle = accentSoft+'0.6)'; ctx.lineWidth = 1.5;
-                        rr(ctx,lcx,lcy,pillLogoSz,pillLogoSz,11); ctx.stroke();
                     }
-                    const ptx = lcx+pillLogoSz+14;
-                    ctx.fillStyle = clr.footerBrand;
-                    ctx.font = "900 20px 'Nunito', sans-serif";
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                    ctx.fillText('MuGöl', ptx, pillY+pillH/2-10);
-                    ctx.fillStyle = accent;
-                    ctx.font = "800 10px 'Nunito', sans-serif";
-                    ctx.letterSpacing = '2.2px';
-                    ctx.fillText('HAVA DURUMU', ptx, pillY+pillH/2+12);
-                    ctx.letterSpacing = '0px';
+                    tx('MuGöl', brandX, hdrMid - 8, F(900, 28), T.text, 'left', 'middle');
+                    tx('HAVA DURUMU', brandX, hdrMid + 20, F(800, 12), T.acc, 'left', 'middle', '3px');
 
-                    // ── HERO: şehir adı, ikon, sıcaklık, açıklama, hissedilen, nem/rüzgar/basınç ──
-                    let heroY = HDR_H;
+                    // ── HERO ──
+                    const heroY = HDR_H;
+                    tx(fit(d.city, CW - 330, F(900, 74)), PADX, heroY, F(900, 74), T.text, 'left', 'top', '-1px');
+                    tx(d.current.__desc || '', PADX, heroY + 96, F(800, 34), T.text, 'left', 'top');
+
+                    // Dev anlık sıcaklık (sitedeki "Şu an" değeriyle birebir aynı)
+                    const nowT = Math.round(d.current.temperature_2m);
+                    const baseY = heroY + 400;
                     ctx.save();
-                    ctx.shadowColor = isLight ? 'rgba(15,45,80,0.14)' : 'rgba(0,0,0,0.35)';
-                    ctx.shadowBlur = 26;
-                    ctx.shadowOffsetY = 10;
-                    ctx.fillStyle = clr.cardBg;
-                    rr(ctx,PADX,heroY,PW-PADX*2,HERO_H,28); ctx.fill();
+                    ctx.font = F(900, 270); ctx.letterSpacing = '-10px';
+                    const numW = ctx.measureText(String(nowT)).width;
                     ctx.restore();
                     ctx.save();
-                    ctx.strokeStyle = clr.cardBorder; ctx.lineWidth = 1.5;
-                    rr(ctx,PADX,heroY,PW-PADX*2,HERO_H,28); ctx.stroke();
+                    ctx.font = F(900, 270); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = '-10px';
+                    if (!isLight) {
+                        const tg = ctx.createLinearGradient(0, baseY - 200, 0, baseY);
+                        tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, 'rgba(255,255,255,0.80)');
+                        ctx.fillStyle = tg;
+                        ctx.shadowColor = 'rgba(0,12,32,0.35)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
+                    } else { ctx.fillStyle = T.text; }
+                    ctx.fillText(String(nowT), PADX - 6, baseY);
                     ctx.restore();
-                    // Kartın üst kenarına ince parlaklık çizgisi — cam efekti hissi
+                    tx('°', PADX - 6 + numW + 8, baseY - 196, F(800, 140), T.acc, 'left', 'top');
+
+                    // Hava ikonu
                     ctx.save();
-                    const heroShine = ctx.createLinearGradient(0,heroY,0,heroY+2);
-                    heroShine.addColorStop(0, accentSoft+(isLight?'0.35)':'0.5)'));
-                    heroShine.addColorStop(1, accentSoft+'0)');
-                    ctx.strokeStyle = heroShine; ctx.lineWidth = 1.5;
-                    ctx.beginPath(); ctx.moveTo(PADX+30,heroY+1); ctx.lineTo(PW-PADX-30,heroY+1); ctx.stroke();
+                    ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 22;
+                    em(d.current.__icon || '☁️', icx, icy, 230);
                     ctx.restore();
 
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'top';
+                    // En yüksek / en düşük / hissedilen
+                    const todayMax = d.dailyData[0] ? d.dailyData[0].maxTemp : nowT;
+                    const todayMin = d.dailyData[0] ? d.dailyData[0].minTemp : nowT;
+                    const rangeItems = [
+                        ['En yüksek', `${todayMax}°`], ['En düşük', `${todayMin}°`], ['Hissedilen', `${Math.round(d.current.feels_like)}°`]
+                    ];
+                    let rx = PADX;
+                    rangeItems.forEach((it, i) => {
+                        const lw = mw(it[0] + ' ', F(700, 26)), vw = mw(it[1], F(900, 28));
+                        tx(it[0], rx, heroY + 438, F(700, 26), T.sub);
+                        tx(it[1], rx + lw, heroY + 435, F(900, 28), T.text);
+                        rx += lw + vw;
+                        if (i < rangeItems.length - 1) { rx += 26; tx('·', rx, heroY + 436, F(900, 28), T.sub); rx += 30; }
+                    });
 
-                    // Şehir adı rozeti — hafif arka plan pill'i ile
-                    ctx.font = "800 24px 'Nunito', sans-serif";
-                    const cityLabel = `📍 ${d.city}`;
-                    const cityLabelW = ctx.measureText(cityLabel).width;
-                    ctx.save();
-                    ctx.fillStyle = accentSoft+(isLight?'0.09)':'0.12)');
-                    rr(ctx, PW/2-cityLabelW/2-20, heroY+18, cityLabelW+40, 40, 20); ctx.fill();
-                    ctx.restore();
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText(cityLabel, PW/2, heroY+30);
-
-                    // Büyük hava ikonu — arkasında yumuşak ışık halesi
-                    ctx.save();
-                    const iconGlow = ctx.createRadialGradient(PW/2,heroY+108,10,PW/2,heroY+108,120);
-                    iconGlow.addColorStop(0, accentSoft+(isLight?'0.14)':'0.20)'));
-                    iconGlow.addColorStop(1, accentSoft+'0)');
-                    ctx.fillStyle = iconGlow;
-                    ctx.beginPath(); ctx.arc(PW/2,heroY+108,120,0,Math.PI*2); ctx.fill();
-                    ctx.restore();
-                    ctx.font = '92px sans-serif';
-                    ctx.fillText(d.current.__icon || '☁️', PW/2, heroY+66);
-
-                    // Sıcaklık — günün en yüksek/en düşük değeri, hafif dikey degrade ile derinlik
-                    ctx.save();
-                    const tempGrad = ctx.createLinearGradient(0,heroY+130,0,heroY+260);
-                    tempGrad.addColorStop(0, clr.tempColor);
-                    tempGrad.addColorStop(1, isLight ? '#2a4a63' : '#c9dcf0');
-                    ctx.fillStyle = tempGrad;
-                    const todayMax = d.dailyData && d.dailyData[0] ? d.dailyData[0].maxTemp : Math.round(d.current.temperature_2m);
-                    const todayMin = d.dailyData && d.dailyData[0] ? d.dailyData[0].minTemp : Math.round(d.current.temperature_2m);
-                    ctx.font = "900 108px 'Nunito', sans-serif";
-                    const maxW = ctx.measureText(`${todayMax}°`).width;
-                    ctx.font = "800 60px 'Nunito', sans-serif";
-                    const sepW = ctx.measureText(' / ').width;
-                    ctx.font = "800 68px 'Nunito', sans-serif";
-                    const minW = ctx.measureText(`${todayMin}°`).width;
-                    const totalTempW = maxW + sepW + minW;
-                    const tempStartX = PW/2 - totalTempW/2;
-                    ctx.textAlign = 'left';
-                    ctx.font = "900 108px 'Nunito', sans-serif";
-                    ctx.fillText(`${todayMax}°`, tempStartX, heroY+168);
-                    ctx.font = "800 60px 'Nunito', sans-serif";
-                    ctx.globalAlpha = 0.45;
-                    ctx.fillText(' / ', tempStartX + maxW, heroY+168);
-                    ctx.globalAlpha = 0.68;
-                    ctx.font = "800 68px 'Nunito', sans-serif";
-                    ctx.fillText(`${todayMin}°`, tempStartX + maxW + sepW, heroY+168);
-                    ctx.globalAlpha = 1;
-                    ctx.textAlign = 'center';
-                    ctx.restore();
-
-                    ctx.font = "600 20px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.labelColor;
-                    ctx.fillText(`Şu an: ${Math.round(d.current.temperature_2m)}° · Hissedilen: ${Math.round(d.current.feels_like)}°`, PW/2, heroY+282);
-
-                    ctx.save();
-                    ctx.shadowColor = accentSoft+'0.5)';
-                    ctx.shadowBlur = 14;
-                    ctx.font = "800 26px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.descColor;
-                    ctx.fillText(d.current.__desc || '', PW/2, heroY+312);
-                    ctx.restore();
-
-                    // alt istatistik şeridi: nem / rüzgar / basınç
-                    const statW = (PW-PADX*2-32)/3, statY = heroY+380, statH = 76;
+                    // Nem / rüzgar / basınç — kutusuz, ince çizgilerle ayrılmış
+                    const statsTop = heroY + 504, statsH = 96;
+                    hline(PADX, PW - PADX, statsTop);
+                    hline(PADX, PW - PADX, statsTop + statsH);
                     const stats = [
                         { icon:'💧', val:`${d.current.relative_humidity_2m}%`, label:'NEM' },
                         { icon:'💨', val:`${Math.round(d.current.wind_speed_10m)} km/s`, label:'RÜZGAR' },
-                        { icon:'⏲', val:`${Math.round(d.current.pressure_msl)}`, label:'BASINÇ' },
+                        { icon:'⏲️', val:`${Math.round(d.current.pressure_msl)} hPa`, label:'BASINÇ' },
                     ];
-                    stats.forEach((s,i) => {
-                        const sx = PADX+16+i*(statW+16);
-                        ctx.save();
-                        ctx.fillStyle = isLight ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.045)';
-                        rr(ctx,sx,statY,statW,statH,14); ctx.fill();
-                        ctx.strokeStyle = isLight ? 'rgba(15,45,80,0.06)' : 'rgba(255,255,255,0.06)';
-                        ctx.lineWidth = 1;
-                        rr(ctx,sx,statY,statW,statH,14); ctx.stroke();
-                        ctx.restore();
-                        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-                        ctx.font = '26px sans-serif';
-                        ctx.fillText(s.icon, sx+statW/2, statY+12);
-                        ctx.font = "900 20px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.cityName;
-                        ctx.fillText(s.val, sx+statW/2, statY+42);
-                        ctx.font = "700 11px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.labelColor;
-                        ctx.letterSpacing = '0.5px';
-                        ctx.fillText(s.label, sx+statW/2, statY+64);
-                        ctx.letterSpacing = '0px';
-                    });
-
-                    // ── SAATLİK TAHMİN ──
-                    let secY = heroY+HERO_H+PADY_SEC;
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                    ctx.font = "900 24px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText('🕒 Saatlik Tahmin', PADX, secY);
-
-                    const hSectionTop = secY+44;
-                    const hCount = Math.min(d.hourlyData.length, 8);
-                    const hGap = 12;
-                    const hCardW = (PW-PADX*2-hGap*(hCount-1))/hCount;
-                    const hCardH = HOURLY_CARDS_H;
-                    d.hourlyData.slice(0,hCount).forEach((h,i) => {
-                        const hx = PADX+i*(hCardW+hGap);
-                        ctx.save();
-                        ctx.shadowColor = isLight ? 'rgba(15,45,80,0.08)' : 'rgba(0,0,0,0.28)';
-                        ctx.shadowBlur = 12;
-                        ctx.shadowOffsetY = 5;
-                        ctx.fillStyle = clr.cardBg;
-                        rr(ctx,hx,hSectionTop,hCardW,hCardH,16); ctx.fill();
-                        ctx.restore();
-                        ctx.save();
-                        ctx.strokeStyle = clr.cardBorder; ctx.lineWidth = 1.2;
-                        rr(ctx,hx,hSectionTop,hCardW,hCardH,16); ctx.stroke();
-                        ctx.restore();
-                        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-                        ctx.font = "700 13px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.labelColor;
-                        ctx.fillText(h.time, hx+hCardW/2, hSectionTop+14);
-                        ctx.font = '30px sans-serif';
-                        ctx.fillText(h.icon, hx+hCardW/2, hSectionTop+40);
-                        ctx.font = "900 19px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.cityName;
-                        ctx.fillText(`${h.temp}°`, hx+hCardW/2, hSectionTop+86);
-                    });
-
-                    // ── 5 GÜNLÜK TAHMİN ──
-                    secY = hSectionTop+HOURLY_CARDS_H+PADY_SEC+GAP_BEFORE_SECTION;
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                    ctx.font = "900 24px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText('📅 5 Günlük Tahmin', PADX, secY);
-
-                    const dTop = secY+44;
-                    ctx.save();
-                    ctx.shadowColor = isLight ? 'rgba(15,45,80,0.08)' : 'rgba(0,0,0,0.28)';
-                    ctx.shadowBlur = 16;
-                    ctx.shadowOffsetY = 6;
-                    ctx.fillStyle = clr.cardBg;
-                    rr(ctx,PADX,dTop,PW-PADX*2,d.dailyData.length*DAILY_ROW_H,20); ctx.fill();
-                    ctx.restore();
-                    ctx.save();
-                    ctx.strokeStyle = clr.cardBorder; ctx.lineWidth = 1.2;
-                    rr(ctx,PADX,dTop,PW-PADX*2,d.dailyData.length*DAILY_ROW_H,20); ctx.stroke();
-                    ctx.restore();
-
-                    d.dailyData.forEach((day,i) => {
-                        const ry = dTop+i*DAILY_ROW_H;
-                        if (i>0) {
-                            ctx.save();
-                            ctx.strokeStyle = clr.cardBorder; ctx.lineWidth = 1;
-                            ctx.beginPath(); ctx.moveTo(PADX+20,ry); ctx.lineTo(PW-PADX-20,ry); ctx.stroke();
-                            ctx.restore();
+                    const sw = CW / 3;
+                    stats.forEach((s, i) => {
+                        const cx = PADX + sw*i + sw/2;
+                        const vw = mw(s.val, F(900, 34));
+                        const gw = 44 + vw, gx = cx - gw/2;
+                        em(s.icon, gx + 18, statsTop + 34, 32);
+                        tx(s.val, gx + 44, statsTop + 34, F(900, 34), T.text, 'left', 'middle');
+                        tx(s.label, cx, statsTop + 72, F(800, 14), T.sub, 'center', 'middle', '3px');
+                        if (i > 0) {
+                            ctx.save(); ctx.strokeStyle = T.line; ctx.lineWidth = 1.5;
+                            ctx.beginPath(); ctx.moveTo(PADX + sw*i, statsTop + 18); ctx.lineTo(PADX + sw*i, statsTop + statsH - 18); ctx.stroke(); ctx.restore();
                         }
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                        ctx.font = "800 20px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.cityName;
-                        ctx.fillText(day.date, PADX+28, ry+DAILY_ROW_H/2);
-                        ctx.textAlign = 'center';
-                        ctx.font = '30px sans-serif';
-                        ctx.fillText(day.icon, PW/2-60, ry+DAILY_ROW_H/2+2);
-                        ctx.textAlign = 'right';
-                        ctx.save();
-                        ctx.shadowColor = 'rgba(248,113,113,0.35)'; ctx.shadowBlur = 8;
-                        ctx.font = "900 22px 'Nunito', sans-serif";
-                        ctx.fillStyle = '#f87171';
-                        ctx.fillText(`${day.maxTemp}°`, PW-PADX-90, ry+DAILY_ROW_H/2+8);
-                        ctx.restore();
-                        ctx.fillStyle = clr.labelColor;
-                        ctx.font = "800 20px 'Nunito', sans-serif";
-                        ctx.fillText('/', PW-PADX-64, ry+DAILY_ROW_H/2+7);
-                        ctx.save();
-                        ctx.shadowColor = 'rgba(96,165,250,0.35)'; ctx.shadowBlur = 8;
-                        ctx.fillStyle = '#60a5fa';
-                        ctx.font = "900 22px 'Nunito', sans-serif";
-                        ctx.fillText(`${day.minTemp}°`, PW-PADX-24, ry+DAILY_ROW_H/2+8);
-                        ctx.restore();
                     });
 
-                    // ── DETAY KARTLARI: gündoğumu / günbatımı / UV / görüş / AQI ──
-                    secY = dTop+d.dailyData.length*DAILY_ROW_H+PADY_SEC+GAP_BEFORE_SECTION;
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                    ctx.font = "900 24px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText('📋 Hava Detayları', PADX, secY);
+                    // ── Bölüm başlığı ──
+                    const secTitle = (label, yy) => {
+                        const title = label.toLocaleUpperCase('tr-TR');
+                        ctx.save(); ctx.fillStyle = T.acc;
+                        rr(ctx, PADX, yy + 6, 6, 28, 3); ctx.fill(); ctx.restore();
+                        tx(title, PADX + 22, yy + 20, F(900, 24), T.text, 'left', 'middle', '3px');
+                        const w = mw(title, F(900, 24), '3px');
+                        hline(PADX + 22 + w + 24, PW - PADX, yy + 20);
+                    };
 
-                    const detailTop = secY+44;
+                    let y = heroY + HERO_H;
+
+                    // ── SAATLİK TAHMİN: çizgi grafikli ──
+                    y += SEC_GAP; secTitle('Saatlik Tahmin', y);
+                    const hy = y + SEC_TITLE_H;
+                    const hCount = Math.min(d.hourlyData.length, 8);
+                    if (hCount > 0) {
+                        const hs = d.hourlyData.slice(0, hCount);
+                        const colW = CW / hCount;
+                        const temps = hs.map(h => h.temp);
+                        const tMin = Math.min(...temps), tMax = Math.max(...temps), tSpan = Math.max(1, tMax - tMin);
+                        const yTop = hy + 146, yBot = hy + 212;
+                        const pts = hs.map((h, i) => ({ x: PADX + colW*(i + 0.5), y: yBot - ((h.temp - tMin) / tSpan) * (yBot - yTop) }));
+
+                        const curve = () => {
+                            ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+                            for (let i = 1; i < pts.length; i++) {
+                                const mx = (pts[i-1].x + pts[i].x) / 2;
+                                ctx.bezierCurveTo(mx, pts[i-1].y, mx, pts[i].y, pts[i].x, pts[i].y);
+                            }
+                        };
+                        // alan dolgusu
+                        ctx.save();
+                        curve(); ctx.lineTo(pts[pts.length-1].x, hy + 236); ctx.lineTo(pts[0].x, hy + 236); ctx.closePath();
+                        const fg = ctx.createLinearGradient(0, yTop, 0, hy + 236);
+                        fg.addColorStop(0, rgba(isLight ? PAL.c2 : PAL.acc, isLight ? 0.28 : 0.34));
+                        fg.addColorStop(1, rgba(isLight ? PAL.c2 : PAL.acc, 0));
+                        ctx.fillStyle = fg; ctx.fill(); ctx.restore();
+                        // çizgi
+                        ctx.save();
+                        curve();
+                        ctx.strokeStyle = T.acc; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+                        if (!isLight) { ctx.shadowColor = rgba(PAL.acc, 0.6); ctx.shadowBlur = 16; }
+                        ctx.stroke(); ctx.restore();
+
+                        hs.forEach((h, i) => {
+                            const p = pts[i];
+                            tx(h.time, p.x, hy + 2, F(700, 20), T.sub, 'center', 'top');
+                            em(h.icon, p.x, hy + 58, 42);
+                            tx(`${h.temp}°`, p.x, p.y - 36, F(900, 27), T.text, 'center', 'middle');
+                            ctx.save();
+                            ctx.fillStyle = isLight ? '#ffffff' : '#ffffff';
+                            ctx.strokeStyle = T.acc; ctx.lineWidth = 4;
+                            ctx.beginPath(); ctx.arc(p.x, p.y, 7.5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                            ctx.restore();
+                        });
+                    }
+                    y = hy + HOURLY_H;
+
+                    // ── 5 GÜNLÜK TAHMİN: sıcaklık aralığı çubukları ──
+                    y += SEC_GAP; secTitle('5 Günlük Tahmin', y);
+                    const dy0 = y + SEC_TITLE_H;
+                    const rMin = Math.min(...d.dailyData.map(x => x.minTemp));
+                    const rMax = Math.max(...d.dailyData.map(x => x.maxTemp));
+                    const rSpan = Math.max(1, rMax - rMin);
+                    const bx0 = PADX + 372, bx1 = PW - PADX - 100, bw = bx1 - bx0;
+                    d.dailyData.forEach((day, i) => {
+                        const ry = dy0 + i * DAILY_ROW, cy = ry + DAILY_ROW / 2;
+                        if (i > 0) hline(PADX, PW - PADX, ry);
+                        tx(day.date, PADX, cy, F(800, 27), T.text, 'left', 'middle');
+                        em(day.icon, PADX + 218, cy + 2, 38);
+                        tx(`${day.minTemp}°`, bx0 - 22, cy, F(700, 27), T.sub, 'right', 'middle');
+                        // track
+                        ctx.save(); ctx.fillStyle = T.faint; rr(ctx, bx0, cy - 6, bw, 12, 6); ctx.fill(); ctx.restore();
+                        // aralık
+                        const fx = bx0 + ((day.minTemp - rMin) / rSpan) * bw;
+                        const fw = Math.max(16, ((day.maxTemp - day.minTemp) / rSpan) * bw);
+                        const fgr = ctx.createLinearGradient(fx, 0, fx + fw, 0);
+                        fgr.addColorStop(0, tempColor(day.minTemp)); fgr.addColorStop(1, tempColor(day.maxTemp));
+                        ctx.save(); ctx.fillStyle = fgr; rr(ctx, fx, cy - 6, fw, 12, 6); ctx.fill(); ctx.restore();
+                        tx(`${day.maxTemp}°`, PW - PADX, cy, F(900, 30), T.text, 'right', 'middle');
+                    });
+                    y = dy0 + dayN * DAILY_ROW;
+
+                    // ── HAVA DETAYLARI ──
+                    y += SEC_GAP; secTitle('Hava Detayları', y);
+                    const dt0 = y + SEC_TITLE_H;
                     const detailItems = [
                         { icon:'🌅', label:'GÜNEŞ DOĞUŞ', val: d.sunriseTime },
                         { icon:'🌇', label:'GÜNEŞ BATIŞ', val: d.sunsetTime },
                         { icon:'☀️', label:'UV İNDEKSİ', val: `${d.uvIndex} — ${d.uvLevel}` },
                         { icon:'👁️', label:'GÖRÜŞ MESAFESİ', val: d.visibilityKm },
                     ];
-                    const dCols = 2, dGap = 12;
-                    const dCardW = (PW-PADX*2-dGap)/dCols;
-                    const dCardH = DETAIL_ROW_H;
-                    detailItems.forEach((it,i) => {
-                        const col = i%2, row = Math.floor(i/2);
-                        const ix = PADX+col*(dCardW+dGap), iy = detailTop+row*(dCardH+dGap);
-                        ctx.save();
-                        ctx.shadowColor = isLight ? 'rgba(15,45,80,0.08)' : 'rgba(0,0,0,0.28)';
-                        ctx.shadowBlur = 12;
-                        ctx.shadowOffsetY = 5;
-                        ctx.fillStyle = clr.cardBg;
-                        rr(ctx,ix,iy,dCardW,dCardH,16); ctx.fill();
-                        ctx.restore();
-                        ctx.save();
-                        ctx.strokeStyle = clr.cardBorder; ctx.lineWidth = 1.2;
-                        rr(ctx,ix,iy,dCardW,dCardH,16); ctx.stroke();
-                        ctx.restore();
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                        ctx.font = '30px sans-serif';
-                        ctx.fillText(it.icon, ix+18, iy+dCardH/2);
-                        ctx.font = "700 12px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.labelColor;
-                        ctx.letterSpacing = '0.4px';
-                        ctx.fillText(it.label, ix+66, iy+dCardH/2-12);
-                        ctx.letterSpacing = '0px';
-                        ctx.font = "900 20px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.cityName;
-                        ctx.fillText(it.val, ix+66, iy+dCardH/2+12);
+                    const cellW = CW / 2;
+                    detailItems.forEach((it, i) => {
+                        const col = i % 2, row = Math.floor(i / 2);
+                        const cx = PADX + col * cellW, cy0 = dt0 + row * DETAIL_ROW;
+                        hline(cx, cx + cellW - (col === 0 ? 30 : 0), cy0);
+                        em(it.icon, cx + 22, cy0 + DETAIL_ROW/2, 40);
+                        tx(it.label, cx + 70, cy0 + DETAIL_ROW/2 - 18, F(800, 15), T.sub, 'left', 'middle', '2px');
+                        tx(fit(it.val, cellW - 70 - 40, F(900, 31)), cx + 70, cy0 + DETAIL_ROW/2 + 14, F(900, 31), T.text, 'left', 'middle');
                     });
+                    y = dt0 + DETAIL_ROWS * DETAIL_ROW;
 
-                    // ── YAŞAM TAVSİYELERİ: Koşu/Yürüyüş + Çamaşır Kurutma ──
-                    secY = detailTop+DETAIL_H+PADY_SEC+GAP_BEFORE_SECTION;
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                    ctx.font = "900 24px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText('🌿 Yaşam Tavsiyeleri', PADX, secY);
-
-                    const lifeTop = secY+44;
+                    // ── YAŞAM TAVSİYELERİ ──
+                    y += SEC_GAP; secTitle('Yaşam Tavsiyeleri', y);
+                    const lf0 = y + SEC_TITLE_H;
                     const lifeItems = [
-                        { icon: d.runningInfo.icon, title: 'Koşu & Yürüyüş', level: `${d.runningInfo.label} · %${d.runningInfo.score}`, color: d.runningInfo.color, desc: d.runningInfo.tip },
-                        { icon: d.laundryInfo.icon, title: 'Çamaşır Kurutma', level: `${d.laundryInfo.label} · %${d.laundryInfo.score}`, color: d.laundryInfo.color, desc: `Tahmini süre: ${d.laundryInfo.hours}` }
+                        { icon: d.runningInfo.icon, title: 'Koşu & Yürüyüş', level: `${d.runningInfo.label} · %${d.runningInfo.score}`, color: d.runningInfo.color, score: d.runningInfo.score, desc: d.runningInfo.tip },
+                        { icon: d.laundryInfo.icon, title: 'Çamaşır Kurutma', level: `${d.laundryInfo.label} · %${d.laundryInfo.score}`, color: d.laundryInfo.color, score: d.laundryInfo.score, desc: `Tahmini süre: ${d.laundryInfo.hours}` },
                     ];
-                    lifeItems.forEach((it,i) => {
-                        const iy = lifeTop+i*(LIFE_ROW_H+LIFE_GAP);
-                        ctx.save();
-                        ctx.shadowColor = isLight ? 'rgba(15,45,80,0.08)' : 'rgba(0,0,0,0.28)';
-                        ctx.shadowBlur = 12;
-                        ctx.shadowOffsetY = 5;
-                        ctx.fillStyle = clr.cardBg;
-                        rr(ctx,PADX,iy,PW-PADX*2,LIFE_ROW_H,16); ctx.fill();
-                        ctx.restore();
-                        ctx.save();
-                        ctx.strokeStyle = clr.cardBorder; ctx.lineWidth = 1.2;
-                        rr(ctx,PADX,iy,PW-PADX*2,LIFE_ROW_H,16); ctx.stroke();
-                        ctx.restore();
-
-                        const iconBoxSz = 52, iconBoxX = PADX+14, iconBoxY = iy+(LIFE_ROW_H-iconBoxSz)/2;
-                        ctx.save();
-                        ctx.fillStyle = it.color+'33';
-                        rr(ctx,iconBoxX,iconBoxY,iconBoxSz,iconBoxSz,14); ctx.fill();
-                        ctx.restore();
-                        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                        ctx.font = '26px sans-serif';
-                        ctx.fillText(it.icon, iconBoxX+iconBoxSz/2, iconBoxY+iconBoxSz/2+1);
-
-                        const txX = iconBoxX+iconBoxSz+18;
-                        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                        ctx.font = "700 12px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.labelColor;
-                        ctx.letterSpacing = '0.4px';
-                        ctx.fillText(it.title.toUpperCase(), txX, iy+13);
-                        ctx.letterSpacing = '0px';
-                        ctx.font = "900 19px 'Nunito', sans-serif";
-                        ctx.fillStyle = it.color;
-                        ctx.fillText(it.level, txX, iy+32);
-                        ctx.font = "600 13px 'Nunito', sans-serif";
-                        ctx.fillStyle = clr.labelColor;
-                        const maxDescW = PW-PADX-txX-16;
-                        let descTxt = it.desc;
-                        while (ctx.measureText(descTxt).width > maxDescW && descTxt.length > 10) descTxt = descTxt.slice(0,-1);
-                        if (descTxt !== it.desc) descTxt = descTxt.slice(0,-1) + '…';
-                        ctx.fillText(descTxt, txX, iy+54);
+                    const barW = 190, barX = PW - PADX - barW;
+                    lifeItems.forEach((it, i) => {
+                        const ry = lf0 + i * LIFE_ROW, cy = ry + LIFE_ROW / 2;
+                        hline(PADX, PW - PADX, ry);
+                        ctx.save(); ctx.fillStyle = rgba(/^#[0-9a-f]{6}$/i.test(it.color) ? it.color : T.acc, 0.22);
+                        ctx.beginPath(); ctx.arc(PADX + 36, cy, 36, 0, Math.PI*2); ctx.fill(); ctx.restore();
+                        em(it.icon, PADX + 36, cy + 1, 36);
+                        const txX = PADX + 100;
+                        tx(it.title.toLocaleUpperCase('tr-TR'), txX, ry + 24, F(800, 15), T.sub, 'left', 'middle', '2px');
+                        tx(it.level, txX, ry + 54, F(900, 30), it.color, 'left', 'middle');
+                        tx(fit(it.desc, barX - txX - 24, F(600, 19)), txX, ry + 88, F(600, 19), T.sub, 'left', 'middle');
+                        // skor çubuğu
+                        const sc = Math.max(0, Math.min(100, Number(it.score) || 0));
+                        ctx.save(); ctx.fillStyle = T.faint; rr(ctx, barX, cy - 7, barW, 14, 7); ctx.fill();
+                        ctx.fillStyle = it.color; rr(ctx, barX, cy - 7, Math.max(14, barW * sc / 100), 14, 7); ctx.fill(); ctx.restore();
                     });
+                    y = lf0 + LIFE_ROWS * LIFE_ROW;
 
-                    // ── BUGÜN NE GİYİLMELİ ──
-                    secY = lifeTop+LIFE_H+PADY_SEC+GAP_BEFORE_SECTION;
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                    ctx.font = "900 24px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText('👔 Bugün Ne Giyilmeli?', PADX, secY);
-
-                    const outfitTop = secY+44;
-                    ctx.save();
-                    ctx.shadowColor = isLight ? 'rgba(15,45,80,0.08)' : 'rgba(0,0,0,0.28)';
-                    ctx.shadowBlur = 16;
-                    ctx.shadowOffsetY = 6;
-                    ctx.fillStyle = clr.cardBg;
-                    rr(ctx,PADX,outfitTop,PW-PADX*2,OUTFIT_H,20); ctx.fill();
-                    ctx.restore();
-                    ctx.save();
-                    ctx.strokeStyle = clr.cardBorder; ctx.lineWidth = 1.2;
-                    rr(ctx,PADX,outfitTop,PW-PADX*2,OUTFIT_H,20); ctx.stroke();
-                    ctx.restore();
-
-                    const opad = 26;
-                    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-                    ctx.font = "800 18px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText(d.outfitInfo.summary, PADX+opad, outfitTop+22);
-
-                    ctx.font = "700 13px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.labelColor;
-                    ctx.letterSpacing = '0.4px';
-                    ctx.fillText('ÜST', PADX+opad, outfitTop+62);
-                    ctx.letterSpacing = '0px';
-                    ctx.font = "700 18px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText(d.outfitInfo.top, PADX+opad+70, outfitTop+60);
-
-                    ctx.font = "700 13px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.labelColor;
-                    ctx.letterSpacing = '0.4px';
-                    ctx.fillText('ALT', PADX+opad, outfitTop+94);
-                    ctx.letterSpacing = '0px';
-                    ctx.font = "700 18px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.cityName;
-                    ctx.fillText(d.outfitInfo.bottom, PADX+opad+70, outfitTop+92);
-
-                    // Ayraç çizgisi
-                    ctx.save();
-                    ctx.strokeStyle = clr.cardBorder; ctx.lineWidth = 1;
-                    ctx.beginPath(); ctx.moveTo(PADX+opad,outfitTop+128); ctx.lineTo(PW-PADX-opad,outfitTop+128); ctx.stroke();
-                    ctx.restore();
-
-                    // Renk paleti notu + renk daireleri
-                    ctx.font = "600 13px 'Nunito', sans-serif";
-                    ctx.fillStyle = clr.labelColor;
-                    let colorNoteTxt = '🎨 ' + d.outfitInfo.colorNote;
-                    const maxNoteW = PW-PADX*2-opad*2;
-                    while (ctx.measureText(colorNoteTxt).width > maxNoteW && colorNoteTxt.length > 10) colorNoteTxt = colorNoteTxt.slice(0,-1);
-                    if (colorNoteTxt !== '🎨 ' + d.outfitInfo.colorNote) colorNoteTxt = colorNoteTxt.slice(0,-1) + '…';
-                    ctx.fillText(colorNoteTxt, PADX+opad, outfitTop+142);
-
-                    const swW = 60;
-                    d.outfitInfo.colors.forEach((c,i) => {
-                        const scx = PADX+opad+18+i*swW, scy = outfitTop+180;
+                    // ── BUGÜN NE GİYMELİ ──
+                    y += SEC_GAP; secTitle('Bugün Ne Giyilmeli?', y);
+                    const of0 = y + SEC_TITLE_H;
+                    hline(PADX, PW - PADX, of0);
+                    const sumLines = wrap(d.outfitInfo.summary, CW, F(800, 27), 2);
+                    sumLines.forEach((ln, i) => tx(ln, PADX, of0 + 30 + i*38, F(800, 27), T.text, 'left', 'middle'));
+                    const rowsY = of0 + 30 + sumLines.length * 38 + 22;
+                    tx('ÜST', PADX, rowsY, F(800, 15), T.sub, 'left', 'middle', '2px');
+                    tx(fit(d.outfitInfo.top, CW - 100, F(700, 26)), PADX + 100, rowsY, F(700, 26), T.text, 'left', 'middle');
+                    tx('ALT', PADX, rowsY + 44, F(800, 15), T.sub, 'left', 'middle', '2px');
+                    tx(fit(d.outfitInfo.bottom, CW - 100, F(700, 26)), PADX + 100, rowsY + 44, F(700, 26), T.text, 'left', 'middle');
+                    const noteY = rowsY + 94;
+                    tx(fit('🎨 ' + d.outfitInfo.colorNote, CW, F(600, 19)), PADX, noteY, F(600, 19), T.sub, 'left', 'middle');
+                    (d.outfitInfo.colors || []).forEach((c, i) => {
+                        const scx = PADX + 20 + i * 52, scy = noteY + 40;
                         ctx.save();
                         ctx.fillStyle = c.hex;
-                        ctx.beginPath(); ctx.arc(scx,scy,16,0,Math.PI*2); ctx.fill();
-                        ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.2)';
-                        ctx.lineWidth = 1.5;
-                        ctx.beginPath(); ctx.arc(scx,scy,16,0,Math.PI*2); ctx.stroke();
+                        ctx.beginPath(); ctx.arc(scx, scy, 18, 0, Math.PI*2); ctx.fill();
+                        ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.arc(scx, scy, 18, 0, Math.PI*2); ctx.stroke();
                         ctx.restore();
                     });
+                    y = of0 + OUTFIT_H;
 
-                    // ── ALT BİLGİ: oluşturulma saati + URL ──
-                    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
-                    ctx.fillStyle = clr.footerUrl;
-                    ctx.font = "600 11px 'Nunito', sans-serif";
+                    // ── ALT BİLGİ ──
+                    const fy = TOTAL_H - 62;
+                    hline(PADX, PW - PADX, fy - 30);
                     const saatStr = now.toLocaleTimeString('tr-TR', { hour:'2-digit', minute:'2-digit' });
-                    ctx.fillText(`Oluşturuldu: ${saatStr}`, PW-PADX, TOTAL_H-14);
-                    ctx.textAlign = 'left';
-                    ctx.fillText('mugol-portal.github.io/mugol.havadurumu/', PADX, TOTAL_H-14);
-
-                    // ── DIŞ ÇERÇEVE ──
-                    ctx.save();
-                    ctx.shadowColor = accentSoft+(isLight?'0.20)':'0.30)');
-                    ctx.shadowBlur = 18;
-                    ctx.strokeStyle = accentSoft+(isLight?'0.28)':'0.4)');
-                    ctx.lineWidth = 3;
-                    rr(ctx,3,3,PW-6,TOTAL_H-6,28); ctx.stroke();
-                    ctx.restore();
-                    ctx.save();
-                    ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)';
-                    ctx.lineWidth = 1;
-                    rr(ctx,10,10,PW-20,TOTAL_H-20,22); ctx.stroke();
-                    ctx.restore();
+                    const pLogo = 40;
+                    if (portalLogoImg) {
+                        ctx.save(); rr(ctx, PADX, fy - pLogo/2, pLogo, pLogo, 11); ctx.clip();
+                        ctx.fillStyle = '#ffffff'; ctx.fillRect(PADX, fy - pLogo/2, pLogo, pLogo);
+                        ctx.drawImage(portalLogoImg, PADX, fy - pLogo/2, pLogo, pLogo);
+                        ctx.restore();
+                    }
+                    tx('mugol-portal.github.io', PADX + (portalLogoImg ? pLogo + 14 : 0), fy, F(800, 20), T.text, 'left', 'middle', '0.5px');
+                    tx(`Oluşturuldu: ${saatStr}`, PW - PADX, fy, F(700, 18), T.sub, 'right', 'middle');
 
                     return fc.toDataURL('image/png');
                 }
