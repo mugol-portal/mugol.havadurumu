@@ -12,6 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MuGöl Hava">
     <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%226%22%20fill%3D%22%230a0f1e%22/%3E%3Cg%20transform%3D%22translate%282.4%202.4%29%20scale%28.8%29%22%3E%3Cpath%20d%3D%22M8%203v1.5M3%208h1.5M4.5%204.5l1%201M11.5%204.5l-1%201M6%2010a3%203%200%201%201%205-3%22%20stroke%3D%22%23fbbf24%22/%3E%3Cpath%20d%3D%22M9%2020h8a3.5%203.5%200%200%200%20.4-6.97A5%205%200%200%200%208%2014a3%203%200%200%200%201%206z%22%20stroke%3D%22%23e2e8f0%22/%3E%3C/g%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="./logo.png">
 
     <title>MuGöl Hava Durumu</title>
@@ -1089,10 +1090,32 @@
         .uydu-time-label { font-size: 0.74rem; font-weight: 600; color: var(--text-muted); padding-right: 8px; flex-shrink: 0; }
         .uydu-time-chip { flex-shrink: 0; background: transparent; border: 0; padding: 10px 10px; font-family: inherit; font-size: 0.84rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
         .uydu-time-chip.active { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+            /* SVG ikonlar */
+        .ic { width: 1em; height: 1em; display: inline-block; vertical-align: -0.125em; flex-shrink: 0; }
+        .ic-loader { animation: ic-spin 0.9s linear infinite; }
+        @keyframes ic-spin { to { transform: rotate(360deg); } }
+        .ic { overflow: visible; }
+        /* Hava ikonu animasyonları: yalnızca büyük ana ikonda ve uydu kartında */
+        @media (prefers-reduced-motion: no-preference) {
+            :is(.hero-icon, .uydu-info-icon) .ic-rays { transform-origin: 12px 12px; animation: ic-spin 18s linear infinite; }
+            :is(.hero-icon, .uydu-info-icon) .ic-rays-s { transform-origin: 8.5px 8.5px; animation: ic-spin 18s linear infinite; }
+            :is(.hero-icon, .uydu-info-icon) .ic-drift { animation: ic-drift 5s ease-in-out infinite alternate; }
+            :is(.hero-icon, .uydu-info-icon) .ic-drift-r { animation: ic-drift 5s ease-in-out infinite alternate-reverse; }
+            :is(.hero-icon, .uydu-info-icon) .ic-fall { animation: ic-fall 1.2s ease-in infinite; }
+            :is(.hero-icon, .uydu-info-icon) .ic-snowfall { animation: ic-fall 2.8s linear infinite; }
+            :is(.hero-icon, .uydu-info-icon) .ic-gust { animation: ic-drift 1.8s ease-in-out infinite alternate; }
+            :is(.hero-icon, .uydu-info-icon) .ic-flash { animation: ic-flash 2.4s steps(1) infinite; }
+            :is(.hero-icon, .uydu-info-icon) .ic-d2 { animation-delay: -0.4s; }
+            :is(.hero-icon, .uydu-info-icon) .ic-d3 { animation-delay: -0.8s; }
+        }
+        @keyframes ic-drift { from { transform: translateX(-0.7px); } to { transform: translateX(0.7px); } }
+        @keyframes ic-fall { 0% { transform: translateY(-1.5px); opacity: 0; } 25%, 70% { opacity: 1; } 100% { transform: translateY(2px); opacity: 0; } }
+        @keyframes ic-flash { 0%, 100% { opacity: 1; } 55% { opacity: 0.35; } 62% { opacity: 1; } 70% { opacity: 0.35; } 78% { opacity: 1; } }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
 <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="ic-sun" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><linearGradient id="ic-cloud" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b6c6dc"/></linearGradient><linearGradient id="ic-dark" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#cbd5e1"/><stop offset="1" stop-color="#64748b"/></linearGradient><linearGradient id="ic-water" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#2563eb"/></linearGradient><linearGradient id="ic-bolt" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#fef08a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><linearGradient id="ic-ice" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="#e0f2fe"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs></svg>
 
     <!-- Üyelik kodu ile reklamsız mod kontrolü -->
     <script>
@@ -1131,15 +1154,15 @@
 
         <div class="drawer-section">
             <div class="drawer-label">Ayarlar</div>
-            <button class="drawer-nav-item" id="drawerNotifBtn"><span class="dni-icon">🔔</span>Bildirimler</button>
-            <button class="drawer-nav-item" id="drawerThemeBtn"><span class="dni-icon">🌙</span>Tema Değiştir</button>
-            <button class="drawer-nav-item" id="drawerRefreshBtn"><span class="dni-icon">🔄</span>Verileri Yenile</button>
-            <button class="drawer-nav-item" id="drawerSourcesBtn"><span class="dni-icon">📚</span>Kaynakça</button>
+            <button class="drawer-nav-item" id="drawerNotifBtn"><span class="dni-icon"><svg class="ic ic-bell" data-ic="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg></span>Bildirimler</button>
+            <button class="drawer-nav-item" id="drawerThemeBtn"><span class="dni-icon"><svg class="ic ic-moon" data-ic="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.500 14.800A9 9 0 0 1 9.200 3.500a9 9 0 1 0 11.300 11.300z" fill="url(#ic-sun)" stroke="none"/><path d="M20.500 14.800A9 9 0 0 1 9.200 3.500a9 9 0 1 0 11.300 11.300z" stroke="#f59e0b" stroke-width="0.8"/><path d="M16 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z" fill="url(#ic-sun)" stroke="none" class="ic-flash"/><path d="M19.8 10a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0z" fill="url(#ic-sun)" stroke="none"/></svg></span>Tema Değiştir</button>
+            <button class="drawer-nav-item" id="drawerRefreshBtn"><span class="dni-icon"><svg class="ic ic-refresh" data-ic="refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"/></svg></span>Verileri Yenile</button>
+            <button class="drawer-nav-item" id="drawerSourcesBtn"><span class="dni-icon"><svg class="ic ic-book" data-ic="book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zM12 6v14"/></svg></span>Kaynakça</button>
         </div>
 
         <div class="drawer-footer">
             <button class="drawer-install-btn" id="drawerInstallBtn">
-                <span class="dib-icon">⬇️</span>
+                <span class="dib-icon"><svg class="ic ic-download" data-ic="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></span>
                 <span class="dib-text"><span class="dib-title">Uygulamayı İndir</span><span class="dib-sub">Ana ekrana ekle, hızlı eriş</span></span>
             </button>
             <a href="https://mugol-portal.github.io" class="drawer-portal-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>MuGöl Portal'a Dön</a>
@@ -1162,8 +1185,8 @@
             </div>
             <div class="control-group">
                 <div class="live-clock" id="liveClock"><span class="live-clock-dot"></span><span id="clockText">--:--</span></div>
-                <button class="icon-btn" id="notificationBtn" title="Bildirimleri Aç/Kapat">🔔</button>
-                <button class="icon-btn theme-toggle" title="Tema Değiştir">🌙</button>
+                <button class="icon-btn" id="notificationBtn" title="Bildirimleri Aç/Kapat"><svg class="ic ic-bell" data-ic="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg></button>
+                <button class="icon-btn theme-toggle" title="Tema Değiştir"><svg class="ic ic-moon" data-ic="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.500 14.800A9 9 0 0 1 9.200 3.500a9 9 0 1 0 11.300 11.300z" fill="url(#ic-sun)" stroke="none"/><path d="M20.500 14.800A9 9 0 0 1 9.200 3.500a9 9 0 1 0 11.300 11.300z" stroke="#f59e0b" stroke-width="0.8"/><path d="M16 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z" fill="url(#ic-sun)" stroke="none" class="ic-flash"/><path d="M19.8 10a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0z" fill="url(#ic-sun)" stroke="none"/></svg></button>
             </div>
         </header>
 
@@ -1261,8 +1284,8 @@
                     <option value="Zonguldak">Zonguldak</option>
                 </select>
             </div>
-            <button class="action-btn btn-ghost" id="locationBtnSearch" title="Konumum">📍</button>
-            <button class="action-btn btn-gold" id="searchBtn" title="Ara">🔍</button>
+            <button class="action-btn btn-ghost" id="locationBtnSearch" title="Konumum"><svg class="ic ic-pin" data-ic="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM9.5 10a2.5 2.5 0 1 0 5.0 0a2.5 2.5 0 1 0 -5.0 0"/></svg></button>
+            <button class="action-btn btn-gold" id="searchBtn" title="Ara"><svg class="ic ic-search" data-ic="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20 20l-4-4"/></svg></button>
             <button class="action-btn btn-ghost refresh-btn" id="refreshBtn" title="Yenile">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
             </button>
@@ -1281,7 +1304,7 @@
         <!-- BÖLGELER PANELİ -->
         <div class="tab-pane" id="pane-bolge">
             <div class="bolge-intro">
-                <span class="bolge-emoji">🗺️</span>
+                <span class="bolge-emoji"><svg class="ic ic-map" data-ic="map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg></span>
                 <h2>Türkiye Bölgesel Hava</h2>
                 <p>7 coğrafi bölge — tüm iller anlık güncelleme</p>
                 <button class="bolge-intro-png-btn" onclick="downloadIntroPng(event)" title="Giriş görselini PNG olarak indir"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Giriş görseli indir</button>
@@ -1289,13 +1312,13 @@
             <!-- Bölge filtre chipleri -->
             <div class="bolge-filter-bar" id="bolgeFilterBar">
                 <button class="bolge-filter-chip active" data-region="all">Tümü</button>
-                <button class="bolge-filter-chip" data-region="0">🌊 Marmara</button>
-                <button class="bolge-filter-chip" data-region="1">🏖️ Ege</button>
-                <button class="bolge-filter-chip" data-region="2">☀️ Akdeniz</button>
-                <button class="bolge-filter-chip" data-region="3">🏔️ İç Anadolu</button>
-                <button class="bolge-filter-chip" data-region="4">🌲 Karadeniz</button>
-                <button class="bolge-filter-chip" data-region="5">⛰️ Doğu Anadolu</button>
-                <button class="bolge-filter-chip" data-region="6">🌵 G.Doğu</button>
+                <button class="bolge-filter-chip" data-region="0"><svg class="ic ic-wave" data-ic="wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 3 0 4 0" stroke="#38bdf8"/></svg> Marmara</button>
+                <button class="bolge-filter-chip" data-region="1"><svg class="ic ic-beach" data-ic="beach" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 18 0zM12 11v10M7 21h10" stroke="#06b6d4"/></svg> Ege</button>
+                <button class="bolge-filter-chip" data-region="2"><svg class="ic ic-sun" data-ic="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.70 12.00L22.20 12.00M17.44 17.44L19.21 19.21M12.00 19.70L12.00 22.20M6.56 17.44L4.79 19.21M4.30 12.00L1.80 12.00M6.56 6.56L4.79 4.79M12.00 4.30L12.00 1.80M17.44 6.56L19.21 4.79" stroke="#fbbf24" stroke-width="2" class="ic-rays"/><path d="M6.6 12a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0z" fill="url(#ic-sun)" stroke="none"/><path d="M6.6 12a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0z" stroke="#f59e0b" stroke-width="0.8"/></svg> Akdeniz</button>
+                <button class="bolge-filter-chip" data-region="3"><svg class="ic ic-mountain" data-ic="mountain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20L9 6l4 8 2-4 7 10z" stroke="#f59e0b"/></svg> İç Anadolu</button>
+                <button class="bolge-filter-chip" data-region="4"><svg class="ic ic-tree" data-ic="tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l6 8h-3l4 6H5l4-6H6zM12 17v5" stroke="#10b981"/></svg> Karadeniz</button>
+                <button class="bolge-filter-chip" data-region="5"><svg class="ic ic-peak" data-ic="peak" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20L12 4l10 16zM8 11l2 2 2-2 2 2 2-2" stroke="#a78bfa"/></svg> Doğu Anadolu</button>
+                <button class="bolge-filter-chip" data-region="6"><svg class="ic ic-cactus" data-ic="cactus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 21V5a2 2 0 0 1 4 0v16M10 14H8a3 3 0 0 1-3-3V9M14 12h2a3 3 0 0 0 3-3V7M7 21h10" stroke="#ef4444"/></svg> G.Doğu</button>
             </div>
             <div id="bolgeContent">
                 <div class="loading-wrap">
@@ -1308,7 +1331,7 @@
         <!-- UYDU PANELİ -->
         <div class="tab-pane" id="pane-uydu">
             <div class="uydu-intro">
-                <span class="uydu-emoji">🛰️</span>
+                <span class="uydu-emoji"><svg class="ic ic-satellite" data-ic="satellite" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l3-3 3 3-3 3zM6 9L2 5l3-3 4 4M18 15l4 4-3 3-4-4M9 9l1 1M14 14l1 1M4 15a5 5 0 0 0 5 5"/></svg></span>
                 <h2>Uydu & Radar</h2>
                 <p>Canlı bulut, yağış ve rüzgar katmanları</p>
             </div>
@@ -1318,16 +1341,16 @@
                     <input type="text" class="uydu-search-input" id="uyduSearchInput" placeholder="Şehir ara…" autocomplete="off" />
                     <div class="uydu-search-dropdown" id="uyduSearchDropdown"></div>
                 </div>
-                <button class="uydu-tool-btn" id="uyduLocateBtn" title="Konumum">📍</button>
-                <button class="uydu-tool-btn" id="uyduFullscreenBtn" title="Tam Ekran">⛶</button>
+                <button class="uydu-tool-btn" id="uyduLocateBtn" title="Konumum"><svg class="ic ic-pin" data-ic="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM9.5 10a2.5 2.5 0 1 0 5.0 0a2.5 2.5 0 1 0 -5.0 0"/></svg></button>
+                <button class="uydu-tool-btn" id="uyduFullscreenBtn" title="Tam Ekran"><svg class="ic ic-expand" data-ic="expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
             </div>
 
             <div class="uydu-layer-bar" id="uyduLayerBar">
-                <button class="uydu-layer-chip active" data-layer="clouds">☁️ Bulut</button>
-                <button class="uydu-layer-chip" data-layer="radar">🌧️ Yağış</button>
-                <button class="uydu-layer-chip" data-layer="wind">💨 Rüzgar</button>
-                <button class="uydu-layer-chip" data-layer="temp">🌡️ Sıcaklık</button>
-                <button class="uydu-layer-chip" data-layer="pressure">⏲ Basınç</button>
+                <button class="uydu-layer-chip active" data-layer="clouds"><svg class="ic ic-cloud" data-ic="cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.62 12.72A3.06 3.06 0 0 1 11.28 6.62A4.08 4.08 0 0 1 19.03 6.06A3.33 3.33 0 0 1 18.9 12.72Z" fill="url(#ic-dark)" stroke="none" class="ic-drift-r"/><path d="M11.62 12.72A3.06 3.06 0 0 1 11.28 6.62A4.08 4.08 0 0 1 19.03 6.06A3.33 3.33 0 0 1 18.9 12.72Z" stroke="#52627a" stroke-width="0.8" class="ic-drift-r"/><path d="M5.38 20.48A4.14 4.14 0 0 1 4.92 12.23A5.52 5.52 0 0 1 15.41 11.46A4.51 4.51 0 0 1 15.22 20.48Z" fill="url(#ic-cloud)" stroke="none" class="ic-drift"/><path d="M5.38 20.48A4.14 4.14 0 0 1 4.92 12.23A5.52 5.52 0 0 1 15.41 11.46A4.51 4.51 0 0 1 15.22 20.48Z" stroke="#8fa6c4" stroke-width="0.8" class="ic-drift"/></svg> Bulut</button>
+                <button class="uydu-layer-chip" data-layer="radar"><svg class="ic ic-rain" data-ic="rain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.61 15.86A4.23 4.23 0 0 1 6.14 7.43A5.64 5.64 0 0 1 16.86 6.65A4.61 4.61 0 0 1 16.67 15.86Z" fill="url(#ic-dark)" stroke="none"/><path d="M6.61 15.86A4.23 4.23 0 0 1 6.14 7.43A5.64 5.64 0 0 1 16.86 6.65A4.61 4.61 0 0 1 16.67 15.86Z" stroke="#52627a" stroke-width="0.8"/><path d="M7.5 17c1.045 1.4249999999999998 1.615 2.375 1.615 3.135a1.615 1.615 0 0 1 -3.23 0c0 -0.76 0.57 -1.71 1.615 -3.135z" fill="url(#ic-water)" stroke="none" class="ic-fall"/><path d="M12 18.2c1.045 1.4249999999999998 1.615 2.375 1.615 3.135a1.615 1.615 0 0 1 -3.23 0c0 -0.76 0.57 -1.71 1.615 -3.135z" fill="url(#ic-water)" stroke="none" class="ic-fall ic-d2"/><path d="M16.5 17c1.045 1.4249999999999998 1.615 2.375 1.615 3.135a1.615 1.615 0 0 1 -3.23 0c0 -0.76 0.57 -1.71 1.615 -3.135z" fill="url(#ic-water)" stroke="none" class="ic-fall ic-d3"/></svg> Yağış</button>
+                <button class="uydu-layer-chip" data-layer="wind"><svg class="ic ic-wind" data-ic="wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 8.500h11a2.800 2.800 0 1 0-2.800-2.800" stroke="#7dd3fc" stroke-width="2" class="ic-gust"/><path d="M2.500 12.500h16a3 3 0 1 1-3 3" stroke="#38bdf8" stroke-width="2" class="ic-gust ic-d2"/><path d="M2.500 16.500h6.500a2.500 2.500 0 1 1-2.500 2.500" stroke="#94a3b8" stroke-width="2" class="ic-gust ic-d3"/></svg> Rüzgar</button>
+                <button class="uydu-layer-chip" data-layer="temp"><svg class="ic ic-therm" data-ic="therm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z" stroke="#ef4444"/></svg> Sıcaklık</button>
+                <button class="uydu-layer-chip" data-layer="pressure"><svg class="ic ic-gauge" data-ic="gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a9 9 0 1 1 16 0M12 14l4-4M11 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" stroke="#a78bfa"/></svg> Basınç</button>
             </div>
 
             <div class="uydu-time-bar" id="uyduTimeBar" aria-label="Tahmin zamanı">
@@ -1340,25 +1363,25 @@
             </div>
 
             <div class="uydu-info-card" id="uyduInfoCard">
-                <span class="uydu-info-icon" id="uyduInfoIcon">☁️</span>
+                <span class="uydu-info-icon" id="uyduInfoIcon"><svg class="ic ic-cloud" data-ic="cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.62 12.72A3.06 3.06 0 0 1 11.28 6.62A4.08 4.08 0 0 1 19.03 6.06A3.33 3.33 0 0 1 18.9 12.72Z" fill="url(#ic-dark)" stroke="none" class="ic-drift-r"/><path d="M11.62 12.72A3.06 3.06 0 0 1 11.28 6.62A4.08 4.08 0 0 1 19.03 6.06A3.33 3.33 0 0 1 18.9 12.72Z" stroke="#52627a" stroke-width="0.8" class="ic-drift-r"/><path d="M5.38 20.48A4.14 4.14 0 0 1 4.92 12.23A5.52 5.52 0 0 1 15.41 11.46A4.51 4.51 0 0 1 15.22 20.48Z" fill="url(#ic-cloud)" stroke="none" class="ic-drift"/><path d="M5.38 20.48A4.14 4.14 0 0 1 4.92 12.23A5.52 5.52 0 0 1 15.41 11.46A4.51 4.51 0 0 1 15.22 20.48Z" stroke="#8fa6c4" stroke-width="0.8" class="ic-drift"/></svg></span>
                 <div class="uydu-info-text">
                     <span class="uydu-info-title" id="uyduInfoTitle">Bulutluluk</span>
                     <span class="uydu-info-desc" id="uyduInfoDesc">Uydu görüntülerinden türetilen anlık bulut örtüsü.</span>
                 </div>
-                <span class="uydu-info-loc" id="uyduInfoLoc">📍 Türkiye</span>
+                <span class="uydu-info-loc" id="uyduInfoLoc"><svg class="ic ic-pin" data-ic="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM9.5 10a2.5 2.5 0 1 0 5.0 0a2.5 2.5 0 1 0 -5.0 0"/></svg> Türkiye</span>
             </div>
 
             <div class="uydu-map-container" id="uyduMapContainer">
                 <div class="uydu-map-loading" id="uyduMapLoading"><div class="gold-spinner"></div></div>
                 <iframe id="uyduMapFrame" loading="lazy"></iframe>
-                <button class="uydu-fullscreen-exit" id="uyduFullscreenExit" title="Tam Ekrandan Çık">✕</button>
+                <button class="uydu-fullscreen-exit" id="uyduFullscreenExit" title="Tam Ekrandan Çık"><svg class="ic ic-x" data-ic="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
-            <div class="uydu-hint">📍 Harita, son görüntülenen şehir konumunu merkez alır. Yakınlaştırıp gezinebilirsiniz. İleri tarihli görünümde harita tahmin verisini gösterir; yağış radarı yalnızca yakın saatler için tahmin sunar.</div>
+            <div class="uydu-hint"><svg class="ic ic-pin" data-ic="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM9.5 10a2.5 2.5 0 1 0 5.0 0a2.5 2.5 0 1 0 -5.0 0"/></svg> Harita, son görüntülenen şehir konumunu merkez alır. Yakınlaştırıp gezinebilirsiniz. İleri tarihli görünümde harita tahmin verisini gösterir; yağış radarı yalnızca yakın saatler için tahmin sunar.</div>
         </div>
 
         <!-- Kaynakça -->
         <details class="sources-card" id="sourcesCard">
-            <summary><span>📚</span> Kaynakça · Veriler nereden geliyor?<svg class="src-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <summary><span><svg class="ic ic-book" data-ic="book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zM12 6v14"/></svg></span> Kaynakça · Veriler nereden geliyor?<svg class="src-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></summary>
             <div class="sources-list">
                 <a class="src-item" href="https://openweathermap.org" target="_blank" rel="noopener"><b>OpenWeatherMap</b><span>Anlık hava durumu, 5 günlük tahmin ve hava kalitesi (AQI) verileri.</span></a>
                 <a class="src-item" href="https://open-meteo.com" target="_blank" rel="noopener"><b>Open-Meteo</b><span>Günlük en yüksek/en düşük sıcaklık, deniz suyu sıcaklığı ve polen verileri. Veriler CC BY 4.0 lisanslıdır.</span></a>
@@ -1384,28 +1407,66 @@
         <!-- ALT NAVİGASYON ÇUBUĞU (görsel referanstaki gibi sabit alt bar) -->
         <nav class="bottom-nav" id="bottomNav">
             <button class="bnav-item active" data-tab="weather">
-                <span class="bnav-icon-wrap"><span class="bnav-icon">🌤️</span></span>
+                <span class="bnav-icon-wrap"><span class="bnav-icon"><svg class="ic ic-partly" data-ic="partly" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.80 8.50L15.50 8.50M12.25 12.25L13.45 13.45M8.50 13.80L8.50 15.50M4.75 12.25L3.55 13.45M3.20 8.50L1.50 8.50M4.75 4.75L3.55 3.55M8.50 3.20L8.50 1.50M12.25 4.75L13.45 3.55" stroke="#fbbf24" stroke-width="1.5" class="ic-rays-s"/><path d="M4.6 8.5a3.9 3.9 0 1 0 7.8 0a3.9 3.9 0 1 0 -7.8 0z" fill="url(#ic-sun)" stroke="none"/><path d="M8.93 20.98A3.69 3.69 0 0 1 8.52 13.62A4.92 4.92 0 0 1 17.87 12.94A4.02 4.02 0 0 1 17.7 20.98Z" fill="url(#ic-cloud)" stroke="none" class="ic-drift"/><path d="M8.93 20.98A3.69 3.69 0 0 1 8.52 13.62A4.92 4.92 0 0 1 17.87 12.94A4.02 4.02 0 0 1 17.7 20.98Z" stroke="#8fa6c4" stroke-width="0.8" class="ic-drift"/></svg></span></span>
                 <span>Hava Durumu</span>
             </button>
             <button class="bnav-item" data-tab="bolge">
-                <span class="bnav-icon-wrap"><span class="bnav-icon">🗺️</span></span>
+                <span class="bnav-icon-wrap"><span class="bnav-icon"><svg class="ic ic-map" data-ic="map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg></span></span>
                 <span>Bölgeler</span>
             </button>
             <button class="bnav-item" data-tab="news">
-                <span class="bnav-icon-wrap"><span class="bnav-icon">📰</span></span>
+                <span class="bnav-icon-wrap"><span class="bnav-icon"><svg class="ic ic-news" data-ic="news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H5a2 2 0 0 1-2-2V5zM17 9h4v8a2 2 0 0 1-4 0M7 9h6M7 13h6M7 16h4"/></svg></span></span>
                 <span>Haberler</span>
             </button>
             <button class="bnav-item" data-tab="uydu">
-                <span class="bnav-icon-wrap"><span class="bnav-icon">🛰️</span></span>
+                <span class="bnav-icon-wrap"><span class="bnav-icon"><svg class="ic ic-satellite" data-ic="satellite" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l3-3 3 3-3 3zM6 9L2 5l3-3 4 4M18 15l4 4-3 3-4-4M9 9l1 1M14 14l1 1M4 15a5 5 0 0 0 5 5"/></svg></span></span>
                 <span>Uydu</span>
             </button>
             <button class="bnav-item" id="bnavMenuBtn">
-                <span class="bnav-icon-wrap"><span class="bnav-icon">☰</span></span>
+                <span class="bnav-icon-wrap"><span class="bnav-icon"><svg class="ic ic-menu" data-ic="menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></span>
                 <span>Menü</span>
             </button>
         </nav>
 
     <!-- SCRIPT -->
+    <script>
+        // ── SVG İKON SETİ ──
+        const ICONS = {"sun":[["M19.70 12.00L22.20 12.00M17.44 17.44L19.21 19.21M12.00 19.70L12.00 22.20M6.56 17.44L4.79 19.21M4.30 12.00L1.80 12.00M6.56 6.56L4.79 4.79M12.00 4.30L12.00 1.80M17.44 6.56L19.21 4.79","#fbbf24",0,2,"rays"],["M6.6 12a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0z","url(#ic-sun)",2,0,""],["M6.6 12a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0z","#f59e0b",0,0.8,""]],"partly":[["M13.80 8.50L15.50 8.50M12.25 12.25L13.45 13.45M8.50 13.80L8.50 15.50M4.75 12.25L3.55 13.45M3.20 8.50L1.50 8.50M4.75 4.75L3.55 3.55M8.50 3.20L8.50 1.50M12.25 4.75L13.45 3.55","#fbbf24",0,1.5,"rays-s"],["M4.6 8.5a3.9 3.9 0 1 0 7.8 0a3.9 3.9 0 1 0 -7.8 0z","url(#ic-sun)",2,0,""],["M8.93 20.98A3.69 3.69 0 0 1 8.52 13.62A4.92 4.92 0 0 1 17.87 12.94A4.02 4.02 0 0 1 17.7 20.98Z","url(#ic-cloud)",2,0,"drift"],["M8.93 20.98A3.69 3.69 0 0 1 8.52 13.62A4.92 4.92 0 0 1 17.87 12.94A4.02 4.02 0 0 1 17.7 20.98Z","#8fa6c4",0,0.8,"drift"]],"cloud":[["M11.62 12.72A3.06 3.06 0 0 1 11.28 6.62A4.08 4.08 0 0 1 19.03 6.06A3.33 3.33 0 0 1 18.9 12.72Z","url(#ic-dark)",2,0,"drift-r"],["M11.62 12.72A3.06 3.06 0 0 1 11.28 6.62A4.08 4.08 0 0 1 19.03 6.06A3.33 3.33 0 0 1 18.9 12.72Z","#52627a",0,0.8,"drift-r"],["M5.38 20.48A4.14 4.14 0 0 1 4.92 12.23A5.52 5.52 0 0 1 15.41 11.46A4.51 4.51 0 0 1 15.22 20.48Z","url(#ic-cloud)",2,0,"drift"],["M5.38 20.48A4.14 4.14 0 0 1 4.92 12.23A5.52 5.52 0 0 1 15.41 11.46A4.51 4.51 0 0 1 15.22 20.48Z","#8fa6c4",0,0.8,"drift"]],"rain":[["M6.61 15.86A4.23 4.23 0 0 1 6.14 7.43A5.64 5.64 0 0 1 16.86 6.65A4.61 4.61 0 0 1 16.67 15.86Z","url(#ic-dark)",2,0,""],["M6.61 15.86A4.23 4.23 0 0 1 6.14 7.43A5.64 5.64 0 0 1 16.86 6.65A4.61 4.61 0 0 1 16.67 15.86Z","#52627a",0,0.8,""],["M7.5 17c1.045 1.4249999999999998 1.615 2.375 1.615 3.135a1.615 1.615 0 0 1 -3.23 0c0 -0.76 0.57 -1.71 1.615 -3.135z","url(#ic-water)",2,0,"fall"],["M12 18.2c1.045 1.4249999999999998 1.615 2.375 1.615 3.135a1.615 1.615 0 0 1 -3.23 0c0 -0.76 0.57 -1.71 1.615 -3.135z","url(#ic-water)",2,0,"fall d2"],["M16.5 17c1.045 1.4249999999999998 1.615 2.375 1.615 3.135a1.615 1.615 0 0 1 -3.23 0c0 -0.76 0.57 -1.71 1.615 -3.135z","url(#ic-water)",2,0,"fall d3"]],"storm":[["M6.61 15.86A4.23 4.23 0 0 1 6.14 7.43A5.64 5.64 0 0 1 16.86 6.65A4.61 4.61 0 0 1 16.67 15.86Z","url(#ic-dark)",2,0,""],["M6.61 15.86A4.23 4.23 0 0 1 6.14 7.43A5.64 5.64 0 0 1 16.86 6.65A4.61 4.61 0 0 1 16.67 15.86Z","#52627a",0,0.8,""],["M12.6 11.5L8.4 17.6h3.1L10 23.2l5.8-7.4h-3.3l2-4.300z","url(#ic-bolt)",2,0,"flash"],["M6.5 17.5c0.935 1.275 1.4449999999999998 2.125 1.4449999999999998 2.8049999999999997a1.4449999999999998 1.4449999999999998 0 0 1 -2.8899999999999997 0c0 -0.68 0.51 -1.53 1.4449999999999998 -2.8049999999999997z","url(#ic-water)",2,0,"fall"],["M18 17.5c0.935 1.275 1.4449999999999998 2.125 1.4449999999999998 2.8049999999999997a1.4449999999999998 1.4449999999999998 0 0 1 -2.8899999999999997 0c0 -0.68 0.51 -1.53 1.4449999999999998 -2.8049999999999997z","url(#ic-water)",2,0,"fall d2"]],"snow":[["M6.61 15.86A4.23 4.23 0 0 1 6.14 7.43A5.64 5.64 0 0 1 16.86 6.65A4.61 4.61 0 0 1 16.67 15.86Z","url(#ic-cloud)",2,0,""],["M6.61 15.86A4.23 4.23 0 0 1 6.14 7.43A5.64 5.64 0 0 1 16.86 6.65A4.61 4.61 0 0 1 16.67 15.86Z","#8fa6c4",0,0.8,""],["M6.8 17.5v4M5.07 18.5l3.46 2.0M5.07 20.5l3.46 -2.0","#38bdf8",0,1.1,"snowfall"],["M12 19v4M10.27 20.0l3.46 2.0M10.27 22.0l3.46 -2.0","#38bdf8",0,1.1,"snowfall d2"],["M17.2 17.5v4M15.469999999999999 18.5l3.46 2.0M15.469999999999999 20.5l3.46 -2.0","#38bdf8",0,1.1,"snowfall d3"]],"fog":[["M7.22 13.55A3.82 3.82 0 0 1 6.8 5.93A5.1 5.1 0 0 1 16.49 5.22A4.17 4.17 0 0 1 16.32 13.55Z","url(#ic-cloud)",2,0,""],["M7.22 13.55A3.82 3.82 0 0 1 6.8 5.93A5.1 5.1 0 0 1 16.49 5.22A4.17 4.17 0 0 1 16.32 13.55Z","#8fa6c4",0,0.8,""],["M3 16.500h14","#94a3b8",0,1.8,"drift"],["M7 19.500h14","#b6c6dc",0,1.8,"drift-r"],["M4 22.500h12","#94a3b8",0,1.8,"drift"]],"wind":[["M2.500 8.500h11a2.800 2.800 0 1 0-2.800-2.800","#7dd3fc",0,2,"gust"],["M2.500 12.500h16a3 3 0 1 1-3 3","#38bdf8",0,2,"gust d2"],["M2.500 16.500h6.500a2.500 2.500 0 1 1-2.500 2.500","#94a3b8",0,2,"gust d3"]],"tornado":[["M3 4h18","#cbd5e1",0,2.4,"drift"],["M5 8.200h13","#b6c6dc",0,2.4,"drift-r"],["M8 12.400h11","#94a3b8",0,2.4,"drift"],["M9 16.600h7","#7b8da8",0,2.4,"drift-r"],["M11 20.800h2.500","#64748b",0,2.4,"drift"]],"drop":[["M12 2.500c4 5 6.500 8.600 6.500 12a6.500 6.500 0 0 1-13 0c0-3.400 2.500-7 6.500-12z","url(#ic-water)",2,0,""],["M12 2.500c4 5 6.500 8.600 6.500 12a6.500 6.500 0 0 1-13 0c0-3.400 2.500-7 6.500-12z","#2563eb",0,0.8,""],["M8.800 14.500a3.400 3.400 0 0 0 2.600 3.600","#e0f2fe",0,1.4,""]],"drops":[["M8 2.5c2.64 3.5999999999999996 4.08 6.0 4.08 7.919999999999999a4.08 4.08 0 0 1 -8.16 0c0 -1.92 1.44 -4.32 4.08 -7.919999999999999z","url(#ic-water)",2,0,""],["M8 2.5c2.64 3.5999999999999996 4.08 6.0 4.08 7.919999999999999a4.08 4.08 0 0 1 -8.16 0c0 -1.92 1.44 -4.32 4.08 -7.919999999999999z","#2563eb",0,0.8,""],["M16.5 11c2.3100000000000005 3.1500000000000004 3.57 5.25 3.57 6.93a3.57 3.57 0 0 1 -7.14 0c0 -1.6800000000000002 1.26 -3.7800000000000002 3.57 -6.93z","url(#ic-water)",2,0,""],["M16.5 11c2.3100000000000005 3.1500000000000004 3.57 5.25 3.57 6.93a3.57 3.57 0 0 1 -7.14 0c0 -1.6800000000000002 1.26 -3.7800000000000002 3.57 -6.93z","#2563eb",0,0.8,""]],"therm":[["M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z","#ef4444",0]],"gauge":[["M4 18a9 9 0 1 1 16 0M12 14l4-4M11 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","#a78bfa",0]],"moon":[["M20.500 14.800A9 9 0 0 1 9.200 3.500a9 9 0 1 0 11.300 11.300z","url(#ic-sun)",2,0,""],["M20.500 14.800A9 9 0 0 1 9.200 3.500a9 9 0 1 0 11.300 11.300z","#f59e0b",0,0.8,""],["M16 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z","url(#ic-sun)",2,0,"flash"],["M19.8 10a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0z","url(#ic-sun)",2,0,""]],"moon0":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",0]],"moon1":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",0],["M12 3a9 9 0 0 1 0 18a5.5 9 0 0 0 0-18z","#fbbf24",1]],"moon2":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",0],["M12 3a9 9 0 0 1 0 18z","#fbbf24",1]],"moon3":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",0],["M12 3a9 9 0 0 1 0 18a5.5 9 0 0 1 0-18z","#fbbf24",1]],"moon4":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",0],["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",1]],"moon5":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",0],["M12 3a9 9 0 0 0 0 18a5.5 9 0 0 0 0-18z","#fbbf24",1]],"moon6":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",0],["M12 3a9 9 0 0 0 0 18z","#fbbf24",1]],"moon7":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","#fbbf24",0],["M12 3a9 9 0 0 0 0 18a5.5 9 0 0 0 0-18z","#fbbf24",1]],"sunrise":[["M3 18h18M6 22h12M7 18a5 5 0 0 1 10 0M12 3v6M9 6l3-3 3 3","#fbbf24",0]],"sunset":[["M3 18h18M6 22h12M7 18a5 5 0 0 1 10 0M12 3v6M9 6l3 3 3-3","#f97316",0]],"dot-green":[["M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0","#22c55e",1]],"dot-yellow":[["M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0","#eab308",1]],"dot-orange":[["M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0","#f97316",1]],"dot-red":[["M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0","#ef4444",1]],"dot-brown":[["M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0","#9a3412",1]],"dot-gray":[["M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0","#64748b",1]],"bell":[["M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",null,0]],"refresh":[["M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4",null,0]],"book":[["M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zM12 6v14",null,0]],"download":[["M12 3v12M7 10l5 5 5-5M4 20h16",null,0]],"upload":[["M12 15V3M7 8l5-5 5 5M5 13v7h14v-7",null,0]],"pin":[["M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM9.5 10a2.5 2.5 0 1 0 5.0 0a2.5 2.5 0 1 0 -5.0 0",null,0]],"search":[["M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M20 20l-4-4",null,0]],"map":[["M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",null,0]],"wave":[["M2 8c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 3 0 4 0","#38bdf8",0]],"beach":[["M3 11a9 9 0 0 1 18 0zM12 11v10M7 21h10","#06b6d4",0]],"mountain":[["M2 20L9 6l4 8 2-4 7 10z","#f59e0b",0]],"peak":[["M2 20L12 4l10 16zM8 11l2 2 2-2 2 2 2-2","#a78bfa",0]],"tree":[["M12 3l6 8h-3l4 6H5l4-6H6zM12 17v5","#10b981",0]],"cactus":[["M10 21V5a2 2 0 0 1 4 0v16M10 14H8a3 3 0 0 1-3-3V9M14 12h2a3 3 0 0 0 3-3V7M7 21h10","#ef4444",0]],"satellite":[["M9 12l3-3 3 3-3 3zM6 9L2 5l3-3 4 4M18 15l4 4-3 3-4-4M9 9l1 1M14 14l1 1M4 15a5 5 0 0 0 5 5",null,0]],"expand":[["M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",null,0]],"x":[["M6 6l12 12M18 6L6 18",null,0]],"news":[["M4 5h13v14H5a2 2 0 0 1-2-2V5zM17 9h4v8a2 2 0 0 1-4 0M7 9h6M7 13h6M7 16h4",null,0]],"menu":[["M4 6h16M4 12h16M4 18h16",null,0]],"star":[["M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z","#fbbf24",0]],"star-full":[["M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z","#fbbf24",1]],"run":[["M13 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 8l-3 6 4 2 1 5M10 14l-3 4H3M12 9l4 3h4M13 8L8 9 6 12",null,0]],"walk":[["M11 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M12 8l-1 7 3 2 1 4M11 15l-3 6M12 9l3 3 3 1M11.500 9L8 11v3",null,0]],"bike":[["M2 17a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M14 17a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M6 17l4-7h6l2 7M10 10l3 7M8 7h3M15 7h2l-1 3",null,0]],"warning":[["M12 3l10 18H2zM12 10v4M12 17.5v.01","#eab308",0]],"hot":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 16c2-2 6-2 8 0M8 9l2 1M16 9l-2 1M19 3s2 2 2 3.500a2 2 0 0 1-4 0C17 5 19 3 19 3z","#f97316",0]],"cold":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 15l2-1 2 1 2-1 2 1M8.500 9v.01M15.500 9v.01","#38bdf8",0]],"cool":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M5 9h14M7 9v1a2 2 0 0 0 4 0V9M13 9v1a2 2 0 0 0 4 0V9M8 15c2 2 6 2 8 0","#fbbf24",0]],"ban":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M5.600 5.600l12.800 12.800","#ef4444",0]],"question":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.400-1 .900-1 1.700M12 17v.01",null,0]],"check":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 12l3 3 5-6","#22c55e",0]],"shirt":[["M8 3L3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0z",null,0]],"coat":[["M8 3L4 6l-2 9 4 1v5h12v-5l4-1-2-9-4-3-4 4zM12 7v14",null,0]],"pants":[["M6 3h12l1 18h-5l-2-12-2 12H5zM6 7h12",null,0]],"shorts":[["M5 5h14l2 13-6 1-3-7-3 7-6-1zM5 9h14",null,0]],"yarn":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M5 7c5 1 10 6 11 13M8 4c5 2 10 7 12 11M4 15c3-4 9-8 15-9",null,0]],"glove":[["M7 21v-5l-3-5a1.500 1.500 0 0 1 2.500-1.500L8 11V5a4 4 0 0 1 8 0v11l-1 5zM7 17h9",null,0]],"scarf":[["M6 4h12v5H6zM8 9v11h5V9M8 20v2M10.500 20v2M13 20v2",null,0]],"bottle":[["M9 8h6l1 3v10H8V11zM10 8V5h4v3M10 3h6",null,0]],"umbrella":[["M3 12a9 9 0 0 1 18 0zM12 12v7a2 2 0 0 1-4 0M12 3V2","#38bdf8",0]],"glasses":[["M3 14a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M13 14a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M11 14h2M3 14l2-8h2M21 14l-2-8h-2",null,0]],"boot":[["M7 3h7v10l6 3v5H7zM7 17h13",null,0]],"basket":[["M3 10h18l-2 10H5zM8 10l3-6M16 10l-3-6M9 14v3M15 14v3",null,0]],"sprout":[["M12 21V11M12 13C7 13 4 10 4 6c5 0 8 2 8 7zM12 11c0-4 3-7 8-7 0 5-3 7-8 7z","#22c55e",0]],"plant":[["M7 15h10l-1.500 6h-7zM12 15V8M12 10C8 10 6 8 6 5c4 0 6 2 6 5zM12 8c0-3 2-5 6-5 0 4-3 5-6 5z","#22c55e",0]],"grain":[["M12 22V8M12 12c-4 0-5-3-5-5 3 0 5 2 5 5zM12 12c4 0 5-3 5-5-3 0-5 2-5 5zM12 18c-4 0-5-3-5-5 3 0 5 2 5 5zM12 18c4 0 5-3 5-5-3 0-5 2-5 5zM12 8V2","#fbbf24",0]],"flame":[["M12 22a7 7 0 0 1-7-7c0-5 5-7 5-13 5 3 9 8 9 13a7 7 0 0 1-7 7zM12 22a3 3 0 0 1-3-3c0-2 3-5 3-5s3 3 3 5a3 3 0 0 1-3 3z","#f97316",0]],"eye":[["M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",null,0]],"palette":[["M12 3a9 9 0 1 0 0 18c2 0 2-1.500 1.500-2.500S14 16 16 16h2a3 3 0 0 0 3-3c0-6-4-10-9-10zM7.500 11v.01M10 7.500v.01M15 7.500v.01",null,0]],"scale":[["M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z",null,0]],"clipboard":[["M8 4H5v17h14V4h-3M8 2h8v4H8zM8 11h8M8 15h8",null,0]],"planet":[["M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M6.500 15C3 17 1.500 17 2 15.500S6 11 12 8.500s10-3 10-1.500-1 2-4 4",null,0]],"clock":[["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 3",null,0]],"chart":[["M3 3v18h18M6 16l5-6 4 3 6-7M16 6h5v5",null,0]],"calendar":[["M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",null,0]],"leaf":[["M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l9-9","#22c55e",0]],"flower":[["M9.5 12a2.5 2.5 0 1 0 5.0 0a2.5 2.5 0 1 0 -5.0 0M9 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M9 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M15 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0","#fbbf24",0]],"heart":[["M12 21S3 15 3 8.500A4.500 4.500 0 0 1 12 6a4.500 4.500 0 0 1 9 2.500C21 15 12 21 12 21z","#f472b6",0]],"pulse":[["M12 21S3 15 3 8.500A4.500 4.500 0 0 1 12 6a4.500 4.500 0 0 1 9 2.500C21 15 12 21 12 21zM3 12h5l2-3 3 6 2-3h6","#f472b6",0]],"radar":[["M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16",null,0]],"camera":[["M3 7h4l2-3h6l2 3h4v13H3zM8 13a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",null,0]],"bulb":[["M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.700V18h8v-3.300A7 7 0 0 0 12 2z","#fbbf24",0]],"loader":[["M12 3a9 9 0 1 0 9 9",null,0]],"up":[["M12 20V5M6 11l6-6 6 6",null,0]],"down":[["M12 4v15M6 13l6 6 6-6",null,0]],"chevron":[["M9 5l7 7-7 7",null,0]]};
+        const ICON_GRADS = {"sun":["#fde68a","#f59e0b"],"cloud":["#ffffff","#b6c6dc"],"dark":["#cbd5e1","#64748b"],"water":["#7dd3fc","#2563eb"],"bolt":["#fef08a","#f59e0b"],"ice":["#e0f2fe","#38bdf8"]};
+        function ic(n) {
+            const parts = (ICONS[n] || ICONS.question).map(([d, c, f, w, k]) => {
+                let a = f === 2 ? ` fill="${c}" stroke="none"` : (c ? ` stroke="${c}"` : '') + (f ? ` fill="${c || 'currentColor'}"` : '');
+                if (w) a += ` stroke-width="${w}"`;
+                if (k) a += ` class="${k.split(' ').map(x => 'ic-' + x).join(' ')}"`;
+                return `<path d="${d}"${a}/>`;
+            }).join('');
+            return `<svg class="ic ic-${n}" data-ic="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${parts}</svg>`;
+        }
+        // PNG (canvas) çıktıları için aynı ikonları çizer
+        function drawIcon(ctx, markup, x, y, size, align, color) {
+            const name = (/data-ic="([\w-]+)"/.exec(markup || '') || [])[1] || 'therm';
+            const s = size * 1.1 / 24;
+            ctx.save();
+            ctx.translate(align === 'left' ? x : x - 12 * s, y - 12 * s);
+            ctx.scale(s, s);
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            const paint = c => {
+                const g = ICON_GRADS[(/^url\(#ic-(\w+)\)$/.exec(c || '') || [])[1]];
+                if (!g) return c || color;
+                const grad = ctx.createLinearGradient(0, 2, 0, 22);
+                grad.addColorStop(0, g[0]); grad.addColorStop(1, g[1]);
+                return grad;
+            };
+            (ICONS[name] || ICONS.therm).forEach(([d, c, f, w]) => {
+                const p = new Path2D(d);
+                ctx.strokeStyle = ctx.fillStyle = paint(c);
+                ctx.lineWidth = w || 2;
+                if (f) ctx.fill(p);
+                if (f !== 2) ctx.stroke(p);
+            });
+            ctx.restore();
+        }
+    </script>
     <script>
         const citySelect = document.getElementById('citySelect');
         const searchBtn = document.getElementById('searchBtn');
@@ -1445,7 +1506,7 @@
             if (btn) {
                 const isFav = isCityFav(city);
                 btn.className = 'fav-btn' + (isFav ? ' is-fav' : '');
-                btn.innerHTML = `<span class="fav-star">${isFav ? '★' : '☆'}</span><span>${isFav ? 'Favoride' : 'Favorile'}</span>`;
+                btn.innerHTML = `<span class="fav-star">${isFav ? ic('star-full') : ic('star')}</span><span>${isFav ? 'Favoride' : 'Favorile'}</span>`;
             }
         }
 
@@ -1459,7 +1520,7 @@
                 else {
                     strip.innerHTML = favs.map(c => `
                         <button class="fav-chip ${citySelect.value === c ? 'active-city' : ''}" onclick="selectCity('${c}')">
-                            ★ ${c}
+                            ${ic('star-full')} ${c}
                         </button>`).join('');
                 }
             }
@@ -1470,7 +1531,7 @@
                 } else {
                     drawerList.innerHTML = favs.map(c => `
                         <div class="drawer-fav-item" onclick="selectCity('${c}'); closeDrawer();">
-                            <span>⭐</span><span>${c}</span>
+                            <span>${ic('star-full')}</span><span>${c}</span>
                         </div>`).join('');
                 }
             }
@@ -1646,14 +1707,14 @@
         }
 
         function getWeatherIcon(code) {
-            if (code >= 95) return '⛈️';
-            if (code >= 80) return '🌧️';
-            if (code >= 70) return '❄️';
-            if (code >= 60) return '🌧️';
-            if (code >= 50) return '🌫️';
-            if (code >= 3) return '☁️';
-            if (code >= 1) return '⛅';
-            return '☀️';
+            if (code >= 95) return ic('storm');
+            if (code >= 80) return ic('rain');
+            if (code >= 70) return ic('snow');
+            if (code >= 60) return ic('rain');
+            if (code >= 50) return ic('fog');
+            if (code >= 3) return ic('cloud');
+            if (code >= 1) return ic('partly');
+            return ic('sun');
         }
 
         function getWeatherDesc(code) {
@@ -1668,13 +1729,13 @@
 
         function getAqiText(aqiIndex) {
             const aqiMap = {
-                1: { text: 'Çok İyi', icon: '🟢', ringColor: '#22c55e', advice: 'Hava temiz — açık havada dilediğiniz kadar vakit geçirebilirsiniz.' },
-                2: { text: 'İyi', icon: '🟡', ringColor: '#eab308', advice: 'Hassas gruplar için hafif önlem alınabilir, genel risk düşük.' },
-                3: { text: 'Orta', icon: '🟠', ringColor: '#f97316', advice: 'Astım/solunum rahatsızlığı olanlar uzun süreli maruziyeti sınırlamalı.' },
-                4: { text: 'Kötü', icon: '🔴', ringColor: '#ef4444', advice: 'Dışarıda yoğun fiziksel aktiviteyi azaltın, hassas gruplar dikkatli olmalı.' },
-                5: { text: 'Çok Kötü', icon: '🟤', ringColor: '#7c2d12', advice: 'Mümkünse dışarıda uzun süre kalmaktan kaçının.' }
+                1: { text: 'Çok İyi', icon: ic('dot-green'), ringColor: '#22c55e', advice: 'Hava temiz — açık havada dilediğiniz kadar vakit geçirebilirsiniz.' },
+                2: { text: 'İyi', icon: ic('dot-yellow'), ringColor: '#eab308', advice: 'Hassas gruplar için hafif önlem alınabilir, genel risk düşük.' },
+                3: { text: 'Orta', icon: ic('dot-orange'), ringColor: '#f97316', advice: 'Astım/solunum rahatsızlığı olanlar uzun süreli maruziyeti sınırlamalı.' },
+                4: { text: 'Kötü', icon: ic('dot-red'), ringColor: '#ef4444', advice: 'Dışarıda yoğun fiziksel aktiviteyi azaltın, hassas gruplar dikkatli olmalı.' },
+                5: { text: 'Çok Kötü', icon: ic('dot-brown'), ringColor: '#7c2d12', advice: 'Mümkünse dışarıda uzun süre kalmaktan kaçının.' }
             };
-            return aqiMap[aqiIndex] || { text: 'Bilinmiyor', icon: '⚪', ringColor: '#64748b', advice: 'Bu bölge için hava kalitesi verisi bulunamadı.' };
+            return aqiMap[aqiIndex] || { text: 'Bilinmiyor', icon: ic('dot-gray'), ringColor: '#64748b', advice: 'Bu bölge için hava kalitesi verisi bulunamadı.' };
         }
 
         // YENİ: Ay evresi hesaplama — basit sinodik ay döngüsü yaklaşımı
@@ -1698,11 +1759,11 @@
             else if (weatherCode >= 70) score -= 40;
             else if (weatherCode >= 45) score -= 15;
             score = Math.max(0, Math.min(100, Math.round(score)));
-            const level = score >= 80 ? { label: 'Mükemmel', icon: '🏃', color: '#2dd9c9' }
-                : score >= 60 ? { label: 'İyi', icon: '🚶', color: '#38bdf8' }
-                : score >= 40 ? { label: 'Orta', icon: '⚠️', color: '#fbbf24' }
-                : score >= 20 ? { label: 'Zayıf', icon: '🥵', color: '#fb923c' }
-                : { label: 'Uygun Değil', icon: '⛔', color: '#ef4444' };
+            const level = score >= 80 ? { label: 'Mükemmel', icon: ic('run'), color: '#2dd9c9' }
+                : score >= 60 ? { label: 'İyi', icon: ic('walk'), color: '#38bdf8' }
+                : score >= 40 ? { label: 'Orta', icon: ic('warning'), color: '#fbbf24' }
+                : score >= 20 ? { label: 'Zayıf', icon: ic('hot'), color: '#fb923c' }
+                : { label: 'Uygun Değil', icon: ic('ban'), color: '#ef4444' };
             let tip;
             if (weatherCode >= 60) tip = 'Yağış bekleniyor, kapalı alan egzersizi tercih edin.';
             else if (temp > 28) tip = 'Sıcak saatlerden kaçının; sabah erken veya akşam tercih edin.';
@@ -1726,25 +1787,25 @@
             else if (score >= 40) hours = '4–6 saat';
             else if (score >= 20) hours = '6–9 saat';
             else hours = '9+ saat / iç mekan önerilir';
-            const level = score >= 80 ? { label: 'Mükemmel', icon: '👕', color: '#2dd9c9' }
-                : score >= 60 ? { label: 'İyi', icon: '🧺', color: '#38bdf8' }
-                : score >= 40 ? { label: 'Orta', icon: '🌥️', color: '#fbbf24' }
-                : score >= 20 ? { label: 'Yavaş', icon: '💧', color: '#fb923c' }
-                : { label: 'Uygun Değil', icon: '🌧️', color: '#ef4444' };
+            const level = score >= 80 ? { label: 'Mükemmel', icon: ic('shirt'), color: '#2dd9c9' }
+                : score >= 60 ? { label: 'İyi', icon: ic('basket'), color: '#38bdf8' }
+                : score >= 40 ? { label: 'Orta', icon: ic('cloud'), color: '#fbbf24' }
+                : score >= 20 ? { label: 'Yavaş', icon: ic('drop'), color: '#fb923c' }
+                : { label: 'Uygun Değil', icon: ic('rain'), color: '#ef4444' };
             return { score, hours, ...level };
         }
 
         // YENİ: Tarım & Bahçe tavsiyesi — sıcaklık, nem, rüzgar, yağış olasılığına göre kural tabanlı öneri
         function getGardenAdvice(temp, humidity, windSpeed, rainProb, weatherCode) {
             const tips = [];
-            if (rainProb >= 50) tips.push({ icon: '🌧️', text: 'Yağış bekleniyor — sulamayı erteleyin, fazla su birikmesine karşı drenajı kontrol edin.' });
-            else if (temp >= 28 && humidity < 45) tips.push({ icon: '💧', text: 'Sıcak ve kuru hava — bitkileri sabah erken veya akşam serinliğinde sulayın.' });
-            else if (rainProb < 15 && temp < 28) tips.push({ icon: '🌱', text: 'Sulama için uygun koşullar, toprağı kontrol ederek normal sulama yapılabilir.' });
-            else tips.push({ icon: '🪴', text: 'Ilıman koşullar — düzenli bakım rutinine devam edilebilir.' });
+            if (rainProb >= 50) tips.push({ icon: ic('rain'), text: 'Yağış bekleniyor — sulamayı erteleyin, fazla su birikmesine karşı drenajı kontrol edin.' });
+            else if (temp >= 28 && humidity < 45) tips.push({ icon: ic('drop'), text: 'Sıcak ve kuru hava — bitkileri sabah erken veya akşam serinliğinde sulayın.' });
+            else if (rainProb < 15 && temp < 28) tips.push({ icon: ic('sprout'), text: 'Sulama için uygun koşullar, toprağı kontrol ederek normal sulama yapılabilir.' });
+            else tips.push({ icon: ic('plant'), text: 'Ilıman koşullar — düzenli bakım rutinine devam edilebilir.' });
 
-            if (temp <= 2) tips.push({ icon: '🥶', text: 'Don riski var — hassas bitkileri örtün veya içeri alın.' });
-            if (windSpeed >= 30) tips.push({ icon: '💨', text: 'Kuvvetli rüzgar — narin fideleri ve saksıları rüzgardan koruyun.' });
-            if (temp >= 15 && temp <= 24 && rainProb < 30 && weatherCode < 3) tips.push({ icon: '🌾', text: 'Ekim ve fide dikimi için ideal sıcaklık aralığı.' });
+            if (temp <= 2) tips.push({ icon: ic('cold'), text: 'Don riski var — hassas bitkileri örtün veya içeri alın.' });
+            if (windSpeed >= 30) tips.push({ icon: ic('wind'), text: 'Kuvvetli rüzgar — narin fideleri ve saksıları rüzgardan koruyun.' });
+            if (temp >= 15 && temp <= 24 && rainProb < 30 && weatherCode < 3) tips.push({ icon: ic('grain'), text: 'Ekim ve fide dikimi için ideal sıcaklık aralığı.' });
 
             return tips.slice(0, 3);
         }
@@ -1819,17 +1880,17 @@
             const t = feelsLike !== undefined && feelsLike !== null ? feelsLike : temp;
             let top, bottom, extra = [];
 
-            if (t <= 0) { top = '🧥 Kalın mont + kazak'; bottom = '🧶 Kalın pantolon'; extra.push('🧤 Eldiven', '🧣 Atkı/Bere'); }
-            else if (t <= 8) { top = '🧥 Mont veya kalın ceket'; bottom = '👖 Kalın pantolon'; extra.push('🧣 Atkı'); }
-            else if (t <= 15) { top = '🧥 Hafif mont / kazak'; bottom = '👖 Uzun pantolon'; }
-            else if (t <= 20) { top = '👕 Sweatshirt veya ince ceket'; bottom = '👖 Pantolon'; }
-            else if (t <= 26) { top = '👕 Tişört + ince gömlek'; bottom = '👖 Hafif pantolon / şort'; }
-            else { top = '👕 İnce, nefes alan kıyafet'; bottom = '🩳 Şort / hafif etek'; extra.push('🧴 Güneş kremi'); }
+            if (t <= 0) { top = ic('coat') + ' Kalın mont + kazak'; bottom = ic('yarn') + ' Kalın pantolon'; extra.push(ic('glove') + ' Eldiven', ic('scarf') + ' Atkı/Bere'); }
+            else if (t <= 8) { top = ic('coat') + ' Mont veya kalın ceket'; bottom = ic('pants') + ' Kalın pantolon'; extra.push(ic('scarf') + ' Atkı'); }
+            else if (t <= 15) { top = ic('coat') + ' Hafif mont / kazak'; bottom = ic('pants') + ' Uzun pantolon'; }
+            else if (t <= 20) { top = ic('shirt') + ' Sweatshirt veya ince ceket'; bottom = ic('pants') + ' Pantolon'; }
+            else if (t <= 26) { top = ic('shirt') + ' Tişört + ince gömlek'; bottom = ic('pants') + ' Hafif pantolon / şort'; }
+            else { top = ic('shirt') + ' İnce, nefes alan kıyafet'; bottom = ic('shorts') + ' Şort / hafif etek'; extra.push(ic('bottle') + ' Güneş kremi'); }
 
-            if (rainProb >= 45 || weatherCode >= 60) extra.push('☂️ Şemsiye', '🧥 Su geçirmez ceket');
-            if (windSpeed >= 25) extra.push('🧣 Rüzgar geçirmez kıyafet');
-            if (weatherCode === 0 && t >= 18) extra.push('🕶️ Güneş gözlüğü');
-            if (weatherCode >= 71 && weatherCode < 80) extra.push('👢 Su geçirmez bot');
+            if (rainProb >= 45 || weatherCode >= 60) extra.push(ic('umbrella') + ' Şemsiye', ic('coat') + ' Su geçirmez ceket');
+            if (windSpeed >= 25) extra.push(ic('scarf') + ' Rüzgar geçirmez kıyafet');
+            if (weatherCode === 0 && t >= 18) extra.push(ic('glasses') + ' Güneş gözlüğü');
+            if (weatherCode >= 71 && weatherCode < 80) extra.push(ic('boot') + ' Su geçirmez bot');
 
             const summary = t <= 8 ? 'Soğuk hava — katmanlı giyinin.'
                 : t <= 15 ? 'Serin hava — hafif kalın giyinin.'
@@ -1878,27 +1939,27 @@
         function getWeatherAlerts(temp, feelsLike, windSpeed, weatherCode, rainProb, humidity) {
             const alerts = [];
             if (temp <= 0 || feelsLike <= -2) {
-                alerts.push({ icon: '🥶', level: 'danger', title: 'Don Uyarısı', desc: 'Sıcaklık donma noktasının altında. Bitkileri ve boruları koruyun, buzlanmaya dikkat edin.' });
+                alerts.push({ icon: ic('cold'), level: 'danger', title: 'Don Uyarısı', desc: 'Sıcaklık donma noktasının altında. Bitkileri ve boruları koruyun, buzlanmaya dikkat edin.' });
             } else if (temp <= 3) {
-                alerts.push({ icon: '❄️', level: 'warning', title: 'Soğuk Hava Uyarısı', desc: 'Sıcaklık düşük seyrediyor, sabah erken saatlerde don olabilir.' });
+                alerts.push({ icon: ic('snow'), level: 'warning', title: 'Soğuk Hava Uyarısı', desc: 'Sıcaklık düşük seyrediyor, sabah erken saatlerde don olabilir.' });
             }
             if (temp >= 38 || feelsLike >= 41) {
-                alerts.push({ icon: '🔥', level: 'danger', title: 'Aşırı Sıcak Uyarısı', desc: 'Yüksek sıcaklık nedeniyle bol su için, uzun süre güneşte kalmayın.' });
+                alerts.push({ icon: ic('flame'), level: 'danger', title: 'Aşırı Sıcak Uyarısı', desc: 'Yüksek sıcaklık nedeniyle bol su için, uzun süre güneşte kalmayın.' });
             } else if (temp >= 32) {
-                alerts.push({ icon: '☀️', level: 'warning', title: 'Sıcak Hava Uyarısı', desc: 'Sıcaklıklar yükseliyor, öğle saatlerinde dışarıda dikkatli olun.' });
+                alerts.push({ icon: ic('sun'), level: 'warning', title: 'Sıcak Hava Uyarısı', desc: 'Sıcaklıklar yükseliyor, öğle saatlerinde dışarıda dikkatli olun.' });
             }
             if (windSpeed >= 60) {
-                alerts.push({ icon: '🌪️', level: 'danger', title: 'Fırtına Uyarısı', desc: 'Çok kuvvetli rüzgar bekleniyor. Açık alanlardan ve gevşek nesnelerden uzak durun.' });
+                alerts.push({ icon: ic('tornado'), level: 'danger', title: 'Fırtına Uyarısı', desc: 'Çok kuvvetli rüzgar bekleniyor. Açık alanlardan ve gevşek nesnelerden uzak durun.' });
             } else if (windSpeed >= 40) {
-                alerts.push({ icon: '💨', level: 'warning', title: 'Kuvvetli Rüzgar Uyarısı', desc: 'Rüzgar hızı artıyor, dış mekan eşyalarını sabitleyin.' });
+                alerts.push({ icon: ic('wind'), level: 'warning', title: 'Kuvvetli Rüzgar Uyarısı', desc: 'Rüzgar hızı artıyor, dış mekan eşyalarını sabitleyin.' });
             }
             if (weatherCode >= 95) {
-                alerts.push({ icon: '⛈️', level: 'danger', title: 'Gök Gürültülü Sağanak', desc: 'Şiddetli fırtına bekleniyor, mümkünse kapalı alanda kalın.' });
+                alerts.push({ icon: ic('storm'), level: 'danger', title: 'Gök Gürültülü Sağanak', desc: 'Şiddetli fırtına bekleniyor, mümkünse kapalı alanda kalın.' });
             } else if (rainProb >= 70) {
-                alerts.push({ icon: '🌧️', level: 'warning', title: 'Yoğun Yağış Uyarısı', desc: 'Kuvvetli yağış bekleniyor, su birikintilerine ve trafiğe dikkat edin.' });
+                alerts.push({ icon: ic('rain'), level: 'warning', title: 'Yoğun Yağış Uyarısı', desc: 'Kuvvetli yağış bekleniyor, su birikintilerine ve trafiğe dikkat edin.' });
             }
             if (humidity >= 85 && temp >= 26) {
-                alerts.push({ icon: '💦', level: 'warning', title: 'Bunaltıcı Nem Uyarısı', desc: 'Yüksek nem ve sıcaklık birlikte hissedilen sıcaklığı artırıyor.' });
+                alerts.push({ icon: ic('drops'), level: 'warning', title: 'Bunaltıcı Nem Uyarısı', desc: 'Yüksek nem ve sıcaklık birlikte hissedilen sıcaklığı artırıyor.' });
             }
             return alerts;
         }
@@ -1910,15 +1971,15 @@
             let phase = (daysSince % synodic) / synodic;
             if (phase < 0) phase += 1;
             const phases = [
-                { max: 0.03, icon: '🌑', label: 'Yeni Ay' },
-                { max: 0.22, icon: '🌒', label: 'Hilal' },
-                { max: 0.28, icon: '🌓', label: 'İlk Dördün' },
-                { max: 0.47, icon: '🌔', label: 'Şişkin Ay' },
-                { max: 0.53, icon: '🌕', label: 'Dolunay' },
-                { max: 0.72, icon: '🌖', label: 'Şişkin Ay' },
-                { max: 0.78, icon: '🌗', label: 'Son Dördün' },
-                { max: 0.97, icon: '🌘', label: 'Hilal' },
-                { max: 1.01, icon: '🌑', label: 'Yeni Ay' }
+                { max: 0.03, icon: ic('moon0'), label: 'Yeni Ay' },
+                { max: 0.22, icon: ic('moon1'), label: 'Hilal' },
+                { max: 0.28, icon: ic('moon2'), label: 'İlk Dördün' },
+                { max: 0.47, icon: ic('moon3'), label: 'Şişkin Ay' },
+                { max: 0.53, icon: ic('moon4'), label: 'Dolunay' },
+                { max: 0.72, icon: ic('moon5'), label: 'Şişkin Ay' },
+                { max: 0.78, icon: ic('moon6'), label: 'Son Dördün' },
+                { max: 0.97, icon: ic('moon7'), label: 'Hilal' },
+                { max: 1.01, icon: ic('moon0'), label: 'Yeni Ay' }
             ];
             const found = phases.find(p => phase <= p.max) || phases[0];
 
@@ -2139,21 +2200,21 @@
             // LOKAL UYARILAR
             let localAlerts =[];
             if (current.temperature_2m >= 35) {
-                localAlerts.push({ type: 'danger', icon: '🔥', title: 'Aşırı Sıcaklık Uyarısı', desc: 'Sıcak çarpması riskine karşı öğle saatlerinde mecbur kalmadıkça dışarı çıkmayın.' });
+                localAlerts.push({ type: 'danger', icon: ic('flame'), title: 'Aşırı Sıcaklık Uyarısı', desc: 'Sıcak çarpması riskine karşı öğle saatlerinde mecbur kalmadıkça dışarı çıkmayın.' });
             } else if (current.temperature_2m <= 0) {
-                localAlerts.push({ type: 'info', icon: '❄️', title: 'Don ve Buzlanma', desc: 'Düşük sıcaklıklar sebebiyle bölgenizde yollarda gizli buzlanma görülebilir.' });
+                localAlerts.push({ type: 'info', icon: ic('snow'), title: 'Don ve Buzlanma', desc: 'Düşük sıcaklıklar sebebiyle bölgenizde yollarda gizli buzlanma görülebilir.' });
             }
 
             if (current.wind_speed_10m > 50) {
-                localAlerts.push({ type: 'warning', icon: '🌪️', title: 'Kuvvetli Fırtına Uyarısı', desc: 'Çatı uçması ve ağaç devrilmelerine karşı açık alanlarda tedbirli olun.' });
+                localAlerts.push({ type: 'warning', icon: ic('tornado'), title: 'Kuvvetli Fırtına Uyarısı', desc: 'Çatı uçması ve ağaç devrilmelerine karşı açık alanlarda tedbirli olun.' });
             }
 
             if (current.weather_code === 95) {
-                 localAlerts.push({ type: 'danger', icon: '⛈️', title: 'Gök Gürültülü Sağanak', desc: 'Yıldırım, ani sel ve yerel dolu yağışına karşı bulunduğunuz bölgede dikkatli olun.' });
+                 localAlerts.push({ type: 'danger', icon: ic('storm'), title: 'Gök Gürültülü Sağanak', desc: 'Yıldırım, ani sel ve yerel dolu yağışına karşı bulunduğunuz bölgede dikkatli olun.' });
             }
 
             if (localAlerts.length === 0) {
-                localAlerts.push({ type: 'success', icon: '✅', title: 'Sakin ve Güvenli', desc: 'Şu an için konumunuzda olağanüstü bir meteorolojik risk bulunmamaktadır.' });
+                localAlerts.push({ type: 'success', icon: ic('check'), title: 'Sakin ve Güvenli', desc: 'Şu an için konumunuzda olağanüstü bir meteorolojik risk bulunmamaktadır.' });
             }
 
             localAlerts.forEach(alert => {
@@ -2177,7 +2238,7 @@
                 realNews.forEach(news => {
                     html += `
                     <a href="${news.link}" target="_blank" class="alert-card alert-news">
-                        <div class="alert-icon">📰</div>
+                        <div class="alert-icon">${ic('news')}</div>
                         <div class="alert-content">
                             <span class="news-badge">${news.source}</span>
                             <span class="alert-title">${news.title}</span>
@@ -2371,7 +2432,7 @@
             const sunriseTime = formatTime(current.sunrise);
             const sunsetTime = formatTime(current.sunset);
             const visibilityKm = current.visibility ? (current.visibility / 1000).toFixed(1) + ' km' : 'Bilinmiyor';
-            const aqiObj = current.aqi ? getAqiText(current.aqi) : { text: 'Bilinmiyor', icon: '⚪' };
+            const aqiObj = current.aqi ? getAqiText(current.aqi) : { text: 'Bilinmiyor', icon: ic('dot-gray') };
             
             // Hero class based on weather type
             const heroClass = current.weather_code >= 95 ? 'hero-storm' : current.weather_code >= 70 ? 'hero-snow' : current.weather_code >= 60 ? 'hero-rain' : current.weather_code >= 1 ? '' : 'hero-sunny';
@@ -2456,9 +2517,9 @@
                     
                     <div class="weather-hero ${heroClass}">
                         <div class="hero-particles"><canvas id="heroParticleCanvas"></canvas></div>
-                        <div class="loc-tag">📍 ${city}</div>
+                        <div class="loc-tag">${ic('pin')} ${city}</div>
                         <button class="fav-btn ${isCityFav(city) ? 'is-fav' : ''}" onclick="toggleFav('${city}')" id="favBtn">
-                            <span class="fav-star">${isCityFav(city) ? '★' : '☆'}</span>
+                            <span class="fav-star">${isCityFav(city) ? ic('star-full') : ic('star')}</span>
                             <span>${isCityFav(city) ? 'Favoride' : 'Favorile'}</span>
                         </button>
                         <div class="live-badge" style="position:relative;z-index:1;margin-bottom:10px;"><span class="live-badge-dot"></span>Canlı güncelleme · ${new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</div>
@@ -2467,11 +2528,11 @@
                         <div class="hero-feels">Şu an: ${Math.round(current.temperature_2m)}° · Hissedilen: ${Math.round(current.feels_like)}° ${getCompareChip(city, Math.round(current.temperature_2m))}</div>
                         <div class="hero-desc">${getWeatherDesc(current.weather_code)}</div>
                         <div class="hero-stats">
-                            <div class="stat-box"><span class="stat-icon">💧</span><span class="stat-val">${current.relative_humidity_2m}%</span><span class="stat-label">Nem</span></div>
-                            <div class="stat-box"><span class="stat-icon">💨</span><span class="stat-val">${Math.round(current.wind_speed_10m)} km/s</span><span class="stat-label">Rüzgar</span></div>
-                            <div class="stat-box"><span class="stat-icon">⏲</span><span class="stat-val">${Math.round(current.pressure_msl)}</span><span class="stat-label">Basınç</span></div>
+                            <div class="stat-box"><span class="stat-icon">${ic('drop')}</span><span class="stat-val">${current.relative_humidity_2m}%</span><span class="stat-label">Nem</span></div>
+                            <div class="stat-box"><span class="stat-icon">${ic('wind')}</span><span class="stat-val">${Math.round(current.wind_speed_10m)} km/s</span><span class="stat-label">Rüzgar</span></div>
+                            <div class="stat-box"><span class="stat-icon">${ic('gauge')}</span><span class="stat-val">${Math.round(current.pressure_msl)}</span><span class="stat-label">Basınç</span></div>
                         </div>
-                        <button class="share-btn" onclick="shareWeather('${city}', ${Math.round(current.temperature_2m)}, '${getWeatherDesc(current.weather_code)}')">📤 Paylaş</button>
+                        <button class="share-btn" onclick="shareWeather('${city}', ${Math.round(current.temperature_2m)}, '${getWeatherDesc(current.weather_code)}')">${ic('upload')} Paylaş</button>
                         <button class="city-png-btn" onclick="downloadCityPng(event)" title="PNG olarak indir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>PNG</button>
                     </div>
 
@@ -2490,9 +2551,9 @@
 
                     <!-- YENİ: Hızlı özet bento şeridi -->
                     <div class="quick-bento">
-                        <div class="quick-bento-card"><span class="quick-bento-icon">🌡️</span><span class="quick-bento-val">${Math.round(current.feels_like)}°</span><span class="quick-bento-label">Hissedilen</span></div>
-                        <div class="quick-bento-card"><span class="quick-bento-icon">💧</span><span class="quick-bento-val">${rainProb}%</span><span class="quick-bento-label">Yağış İht.</span></div>
-                        <div class="quick-bento-card"><span class="quick-bento-icon">🌙</span><span class="quick-bento-val">${moonPhase.icon}</span><span class="quick-bento-label">${moonPhase.label}</span></div>
+                        <div class="quick-bento-card"><span class="quick-bento-icon">${ic('therm')}</span><span class="quick-bento-val">${Math.round(current.feels_like)}°</span><span class="quick-bento-label">Hissedilen</span></div>
+                        <div class="quick-bento-card"><span class="quick-bento-icon">${ic('drop')}</span><span class="quick-bento-val">${rainProb}%</span><span class="quick-bento-label">Yağış İht.</span></div>
+                        <div class="quick-bento-card"><span class="quick-bento-icon">${ic('moon')}</span><span class="quick-bento-val">${moonPhase.icon}</span><span class="quick-bento-label">${moonPhase.label}</span></div>
                     </div>
 
                     ${bestSlot ? `
@@ -2505,7 +2566,7 @@
                     </div>` : ''}
 
                     <!-- YENİ: Kıyafet tavsiyesi -->
-                    <div class="section-head"><span class="section-title">Bugün Ne Giyilmeli?</span><span class="section-icon">👔</span></div>
+                    <div class="section-head"><span class="section-title">Bugün Ne Giyilmeli?</span><span class="section-icon">${ic('shirt')}</span></div>
                     <div class="outfit-card">
                         <span class="outfit-summary">${outfitInfo.summary}</span>
                         <div class="outfit-rows">
@@ -2517,7 +2578,7 @@
                             ${outfitInfo.extra.map(e => `<span class="outfit-extra-chip">${e}</span>`).join('')}
                         </div>` : ''}
                         <div class="outfit-colors">
-                            <span class="outfit-colors-note">🎨 ${outfitInfo.colorNote}</span>
+                            <span class="outfit-colors-note">${ic('palette')} ${outfitInfo.colorNote}</span>
                             <div class="outfit-swatch-row">
                                 ${outfitInfo.colors.map(c => `
                                 <div class="outfit-swatch">
@@ -2529,31 +2590,31 @@
                     </div>
 
                     <!-- YENİ: Şehir karşılaştırma şeridi -->
-                    <div class="section-head"><span class="section-title">Şehir Karşılaştır</span><span class="section-icon">⚖️</span></div>
+                    <div class="section-head"><span class="section-title">Şehir Karşılaştır</span><span class="section-icon">${ic('scale')}</span></div>
                     <div class="compare-strip" id="compareStrip">
                         <div class="compare-chip self"><span class="compare-chip-city">${city}</span><span class="compare-chip-icon">${getWeatherIcon(current.weather_code)}</span><span class="compare-chip-temp">${Math.round(current.temperature_2m)}°</span></div>
                         <div class="loading-wrap" style="padding:8px 16px;"><div class="gold-spinner" style="width:22px;height:22px;border-width:2.5px;"></div></div>
                     </div>
 
-                    <div class="section-head"><span class="section-title">Hava Detayları</span><span class="section-icon">📋</span></div>
+                    <div class="section-head"><span class="section-title">Hava Detayları</span><span class="section-icon">${ic('clipboard')}</span></div>
                     ${getTipCard(current.weather_code, current.temperature_2m, current.wind_speed_10m)}
                     <div class="details-grid">
                         <div class="detail-card">
-                            <div class="detail-icon">🌅</div>
+                            <div class="detail-icon">${ic('sunrise')}</div>
                             <div class="detail-info">
                                 <span class="detail-label">Güneş Doğuş</span>
                                 <span class="detail-val">${sunriseTime}</span>
                             </div>
                         </div>
                         <div class="detail-card">
-                            <div class="detail-icon">🌇</div>
+                            <div class="detail-icon">${ic('sunset')}</div>
                             <div class="detail-info">
                                 <span class="detail-label">Güneş Batış</span>
                                 <span class="detail-val">${sunsetTime}</span>
                             </div>
                         </div>
                         <div class="detail-card">
-                            <div class="detail-icon">☀️</div>
+                            <div class="detail-icon">${ic('sun')}</div>
                             <div class="detail-info">
                                 <span class="detail-label">UV İndeksi</span>
                                 <span class="detail-val">${uvIndex} — ${uvLevel}</span>
@@ -2561,7 +2622,7 @@
                             </div>
                         </div>
                         <div class="detail-card">
-                            <div class="detail-icon">👁️</div>
+                            <div class="detail-icon">${ic('eye')}</div>
                             <div class="detail-info">
                                 <span class="detail-label">Görüş Mesafesi</span>
                                 <span class="detail-val">${visibilityKm}</span>
@@ -2576,7 +2637,7 @@
                         </div>
                     </div>
 
-                    <div class="section-head"><span class="section-title">Güneş, Ay ve Uzay Havası</span><span class="section-icon">🪐</span></div>
+                    <div class="section-head"><span class="section-title">Güneş, Ay ve Uzay Havası</span><span class="section-icon">${ic('planet')}</span></div>
                     <div class="sun-arc-card">
                         <div class="sun-arc-label">Güneş</div>
                         ${renderSunArc(current.sunrise, current.sunset)}
@@ -2592,17 +2653,17 @@
                         </div>
                     </div>
 
-                    <div class="section-head"><span class="section-title">Saatlik Tahmin</span><span class="section-icon">🕒</span></div>
+                    <div class="section-head"><span class="section-title">Saatlik Tahmin</span><span class="section-icon">${ic('clock')}</span></div>
                     <div class="scroll-wrap">
                         ${hourlyData.map(h => `<div class="hour-pill"><div class="hp-time">${h.time}</div><div class="hp-icon">${h.icon}</div><div class="hp-temp">${h.temp}°</div></div>`).join('')}
                     </div>
 
                     <div class="temp-chart-wrap">
-                        <div class="temp-chart-label">📈 Saatlik Sıcaklık Trendi</div>
+                        <div class="temp-chart-label">${ic('chart')} Saatlik Sıcaklık Trendi</div>
                         <canvas class="temp-chart-canvas" id="tempChart" height="70"></canvas>
                     </div>
                     
-                    <div class="section-head"><span class="section-title">5 Günlük Tahmin</span><span class="section-icon">📅</span></div>
+                    <div class="section-head"><span class="section-title">5 Günlük Tahmin</span><span class="section-icon">${ic('calendar')}</span></div>
                     <div class="weekly-bars">
                         ${(() => {
                             const allMax = dailyData.map(d => d.maxTemp), allMin = dailyData.map(d => d.minTemp);
@@ -2644,7 +2705,7 @@
                         </div>
                     </div>
 
-                    <div class="section-head"><span class="section-title">Yaşam Tavsiyeleri</span><span class="section-icon">🌿</span></div>
+                    <div class="section-head"><span class="section-title">Yaşam Tavsiyeleri</span><span class="section-icon">${ic('leaf')}</span></div>
 
                     <div class="advisory-grid">
                         <div class="advisory-card">
@@ -2667,7 +2728,7 @@
 
                         ${isCoastal && seaTempVal !== null ? `
                         <div class="advisory-card">
-                            <div class="advisory-icon" style="background:#38bdf822;color:#38bdf8;">🌊</div>
+                            <div class="advisory-icon" style="background:#38bdf822;color:#38bdf8;">${ic('wave')}</div>
                             <div class="advisory-body">
                                 <span class="advisory-title">Deniz Suyu Sıcaklığı</span>
                                 <span class="advisory-level" style="color:#38bdf8;">${seaTempVal}°C</span>
@@ -2677,7 +2738,7 @@
 
                         ${pollenOverall ? `
                         <div class="advisory-card">
-                            <div class="advisory-icon" style="background:${pollenOverall.color}22;color:${pollenOverall.color};">🌼</div>
+                            <div class="advisory-icon" style="background:${pollenOverall.color}22;color:${pollenOverall.color};">${ic('flower')}</div>
                             <div class="advisory-body">
                                 <span class="advisory-title">Polen / Alerji</span>
                                 <span class="advisory-level" style="color:${pollenOverall.color};">${pollenOverall.label}</span>
@@ -2686,13 +2747,13 @@
                         </div>` : ''}
                     </div>
 
-                    <div class="section-head"><span class="section-title">Biyometeoroloji</span><span class="section-icon">💗</span></div>
+                    <div class="section-head"><span class="section-title">Biyometeoroloji</span><span class="section-icon">${ic('heart')}</span></div>
                     <div class="gauge-grid">
                         ${[
-                            { icon: '🌙', label: 'UYKU', info: sleepInfo },
-                            { icon: '🚴', label: 'SPOR', info: { score: runningInfo.score, label: runningInfo.score >= 80 ? 'İdeal' : runningInfo.label, color: runningInfo.score >= 80 ? '#2dd9c9' : runningInfo.color } },
-                            { icon: '💓', label: 'MİGREN', info: migraineInfo },
-                            { icon: '💧', label: 'SİNÜS', info: sinusInfo }
+                            { icon: ic('moon'), label: 'UYKU', info: sleepInfo },
+                            { icon: ic('bike'), label: 'SPOR', info: { score: runningInfo.score, label: runningInfo.score >= 80 ? 'İdeal' : runningInfo.label, color: runningInfo.score >= 80 ? '#2dd9c9' : runningInfo.color } },
+                            { icon: ic('pulse'), label: 'MİGREN', info: migraineInfo },
+                            { icon: ic('drop'), label: 'SİNÜS', info: sinusInfo }
                         ].map(g => {
                             const pct = Math.max(0, Math.min(100, g.info.score));
                             const circumference = 2 * Math.PI * 42;
@@ -2716,13 +2777,13 @@
                     </div>
 
                     <div class="garden-card">
-                        <div class="garden-card-head">🪴 Tarım & Bahçe Tavsiyesi</div>
+                        <div class="garden-card-head">${ic('plant')} Tarım & Bahçe Tavsiyesi</div>
                         <div class="garden-tips">
                             ${gardenTips.map(t => `<div class="garden-tip-row"><span class="garden-tip-icon">${t.icon}</span><span class="garden-tip-text">${t.text}</span></div>`).join('')}
                         </div>
                     </div>
 
-                    <div class="section-head"><span class="section-title">Hava Kalitesi</span><span class="section-icon">🌬️</span></div>
+                    <div class="section-head"><span class="section-title">Hava Kalitesi</span><span class="section-icon">${ic('wind')}</span></div>
                     <div class="aqi-ring-card">
                         <div class="aqi-ring" style="background:${aqiObj.ringColor || '#64748b'};box-shadow:0 8px 20px ${aqiObj.ringColor || '#64748b'}55;">${current.aqi || '–'}</div>
                         <div class="aqi-ring-info">
@@ -2732,7 +2793,7 @@
                         </div>
                     </div>
 
-                    <div class="section-head"><span class="section-title">Türkiye İl Sıcaklık Haritası</span><span class="section-icon">🗺️</span></div>
+                    <div class="section-head"><span class="section-title">Türkiye İl Sıcaklık Haritası</span><span class="section-icon">${ic('map')}</span></div>
                     <div class="tr-temp-map-card">
                         <div class="map-container" style="margin-bottom:12px;">
                             <iframe src="https://embed.windy.com/embed2.html?lat=39.0&lon=35.2&zoom=5&level=surface&overlay=temp&menu=&message=true&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1" loading="lazy"></iframe>
@@ -2748,7 +2809,7 @@
                         </div>
                     </div>
 
-                    <div class="section-head"><span class="section-title">Uydu & Radar</span><span class="section-icon">📡</span></div>
+                    <div class="section-head"><span class="section-title">Uydu & Radar</span><span class="section-icon">${ic('radar')}</span></div>
                     <div class="map-container">
                         <iframe src="https://embed.windy.com/embed2.html?lat=${lat}&lon=${lon}&zoom=6&level=surface&overlay=clouds&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=&detailLat=${lat}&detailLon=${lon}&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1" loading="lazy"></iframe>
                     </div>
@@ -2759,7 +2820,7 @@
                 <div class="tab-pane ${activeTab === 'news' ? 'active' : ''}" id="pane-news">
                     
                     <div class="weather-hero" style="padding: 24px;">
-                        <div style="font-size: 3.5rem; margin-bottom: 12px; filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3));">📰</div>
+                        <div style="font-size: 3.5rem; margin-bottom: 12px; filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3));">${ic('news')}</div>
                         <h2 style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.5px;">Gündem & Son Dakika</h2>
                         <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 6px; font-weight: 500;">Bölgesel Analizler ve Canlı Türkiye Gündemi</p>
                     </div>
@@ -2797,7 +2858,7 @@
         }
 
         function showLoading() { weatherContent.innerHTML = `<div class="weather-hero"><div class="loading-wrap"><div class="gold-spinner"></div><p style="color:var(--text-secondary)">Meteorolojik veriler taranıyor...</p></div></div>`; }
-        function showError(msg) { weatherContent.innerHTML = `<div class="weather-hero"><div class="loading-wrap"><div style="font-size:32px;margin-bottom:8px">⚠️</div><p>${msg}</p></div></div>`; }
+        function showError(msg) { weatherContent.innerHTML = `<div class="weather-hero"><div class="loading-wrap"><div style="font-size:32px;margin-bottom:8px">${ic('warning')}</div><p>${msg}</p></div></div>`; }
 
         let bolgeLoaded = false;
         // PNG export'unun nem/hissedilen/uyarı verilerine erişebilmesi için bölge sonuçlarını burada saklıyoruz
@@ -2807,13 +2868,13 @@
 
         // ─── BÖLGESEL HAVA DURUMU ───
         const REGIONS = [
-            { name: 'Marmara Bölgesi', emoji: '🌊', color: '#3b82f6', bgImage: 'arkaplan/marmara.png', cities: ['İstanbul', 'Bursa', 'Kocaeli', 'Edirne', 'Tekirdağ', 'Balıkesir', 'Çanakkale', 'Yalova', 'Bilecik', 'Kırklareli', 'Sakarya'] },
-            { name: 'Ege Bölgesi', emoji: '🏖️', color: '#06b6d4', bgImage: 'arkaplan/ege.png', cities: ['İzmir', 'Aydın', 'Muğla', 'Denizli', 'Manisa', 'Uşak', 'Kütahya', 'Afyonkarahisar'] },
-            { name: 'Akdeniz Bölgesi', emoji: '☀️', color: '#f97316', bgImage: 'arkaplan/akdeniz.png', cities: ['Antalya', 'Mersin', 'Adana', 'Hatay', 'Isparta', 'Burdur', 'Kahramanmaraş', 'Osmaniye'] },
-            { name: 'İç Anadolu Bölgesi', emoji: '🏔️', color: '#f59e0b', bgImage: 'arkaplan/ic-anadolu.png', cities: ['Ankara', 'Konya', 'Kayseri', 'Eskişehir', 'Sivas', 'Yozgat', 'Kırşehir', 'Nevşehir', 'Aksaray', 'Karaman', 'Kırıkkale', 'Çankırı', 'Niğde'] },
-            { name: 'Karadeniz Bölgesi', emoji: '🌲', color: '#10b981', bgImage: 'arkaplan/karadeniz.png', cities: ['Trabzon', 'Samsun', 'Ordu', 'Rize', 'Giresun', 'Kastamonu', 'Sinop', 'Bartın', 'Zonguldak', 'Bolu', 'Düzce', 'Amasya', 'Tokat', 'Çorum', 'Artvin', 'Gümüşhane', 'Bayburt', 'Karabük'] },
-            { name: 'Doğu Anadolu Bölgesi', emoji: '⛰️', color: '#8b5cf6', bgImage: 'arkaplan/dogu-anadolu.png', cities: ['Erzurum', 'Malatya', 'Van', 'Erzincan', 'Elazığ', 'Bingöl', 'Muş', 'Bitlis', 'Ardahan', 'Ağrı', 'Iğdır', 'Kars', 'Tunceli', 'Hakkari'] },
-            { name: 'Güneydoğu Anadolu Bölgesi', emoji: '🌵', color: '#ef4444', bgImage: 'arkaplan/guneydogu-anadolu.png', cities: ['Gaziantep', 'Diyarbakır', 'Şanlıurfa', 'Mardin', 'Batman', 'Siirt', 'Kilis', 'Adıyaman', 'Şırnak'] }
+            { name: 'Marmara Bölgesi', emoji: ic('wave'), color: '#3b82f6', bgImage: 'arkaplan/marmara.png', cities: ['İstanbul', 'Bursa', 'Kocaeli', 'Edirne', 'Tekirdağ', 'Balıkesir', 'Çanakkale', 'Yalova', 'Bilecik', 'Kırklareli', 'Sakarya'] },
+            { name: 'Ege Bölgesi', emoji: ic('beach'), color: '#06b6d4', bgImage: 'arkaplan/ege.png', cities: ['İzmir', 'Aydın', 'Muğla', 'Denizli', 'Manisa', 'Uşak', 'Kütahya', 'Afyonkarahisar'] },
+            { name: 'Akdeniz Bölgesi', emoji: ic('sun'), color: '#f97316', bgImage: 'arkaplan/akdeniz.png', cities: ['Antalya', 'Mersin', 'Adana', 'Hatay', 'Isparta', 'Burdur', 'Kahramanmaraş', 'Osmaniye'] },
+            { name: 'İç Anadolu Bölgesi', emoji: ic('mountain'), color: '#f59e0b', bgImage: 'arkaplan/ic-anadolu.png', cities: ['Ankara', 'Konya', 'Kayseri', 'Eskişehir', 'Sivas', 'Yozgat', 'Kırşehir', 'Nevşehir', 'Aksaray', 'Karaman', 'Kırıkkale', 'Çankırı', 'Niğde'] },
+            { name: 'Karadeniz Bölgesi', emoji: ic('tree'), color: '#10b981', bgImage: 'arkaplan/karadeniz.png', cities: ['Trabzon', 'Samsun', 'Ordu', 'Rize', 'Giresun', 'Kastamonu', 'Sinop', 'Bartın', 'Zonguldak', 'Bolu', 'Düzce', 'Amasya', 'Tokat', 'Çorum', 'Artvin', 'Gümüşhane', 'Bayburt', 'Karabük'] },
+            { name: 'Doğu Anadolu Bölgesi', emoji: ic('peak'), color: '#8b5cf6', bgImage: 'arkaplan/dogu-anadolu.png', cities: ['Erzurum', 'Malatya', 'Van', 'Erzincan', 'Elazığ', 'Bingöl', 'Muş', 'Bitlis', 'Ardahan', 'Ağrı', 'Iğdır', 'Kars', 'Tunceli', 'Hakkari'] },
+            { name: 'Güneydoğu Anadolu Bölgesi', emoji: ic('cactus'), color: '#ef4444', bgImage: 'arkaplan/guneydogu-anadolu.png', cities: ['Gaziantep', 'Diyarbakır', 'Şanlıurfa', 'Mardin', 'Batman', 'Siirt', 'Kilis', 'Adıyaman', 'Şırnak'] }
         ];
 
         // Bölgesel liste de il ekranıyla AYNI güncel kaynağı kullanır (OpenWeatherMap gözlemi).
@@ -2872,11 +2933,11 @@
         let uyduLat = null, uyduLon = null, uyduLocName = null;
 
         const UYDU_LAYER_INFO = {
-            clouds:   { icon: '☁️', title: 'Bulutluluk', desc: 'Uydu görüntülerinden türetilen anlık bulut örtüsü.' },
-            radar:    { icon: '🌧️', title: 'Yağış Radarı', desc: 'Canlı radar verisiyle yağmur ve kar yoğunluğu.' },
-            wind:     { icon: '💨', title: 'Rüzgar Akışı', desc: 'Yüzey rüzgar yönü ve hızı animasyonlu akış çizgileriyle.' },
-            temp:     { icon: '🌡️', title: 'Sıcaklık Haritası', desc: 'Bölgesel yüzey sıcaklığı renk skalasıyla gösterilir.' },
-            pressure: { icon: '⏲', title: 'Basınç Sistemleri', desc: 'Yüksek/alçak basınç merkezleri ve izobar çizgileri.' }
+            clouds:   { icon: ic('cloud'), title: 'Bulutluluk', desc: 'Uydu görüntülerinden türetilen anlık bulut örtüsü.' },
+            radar:    { icon: ic('rain'), title: 'Yağış Radarı', desc: 'Canlı radar verisiyle yağmur ve kar yoğunluğu.' },
+            wind:     { icon: ic('wind'), title: 'Rüzgar Akışı', desc: 'Yüzey rüzgar yönü ve hızı animasyonlu akış çizgileriyle.' },
+            temp:     { icon: ic('therm'), title: 'Sıcaklık Haritası', desc: 'Bölgesel yüzey sıcaklığı renk skalasıyla gösterilir.' },
+            pressure: { icon: ic('gauge'), title: 'Basınç Sistemleri', desc: 'Yüksek/alçak basınç merkezleri ve izobar çizgileri.' }
         };
 
         function buildWindyUrl(layer, lat, lon) {
@@ -2899,10 +2960,10 @@
             const titleEl = document.getElementById('uyduInfoTitle');
             const descEl = document.getElementById('uyduInfoDesc');
             const locEl = document.getElementById('uyduInfoLoc');
-            if (iconEl) iconEl.textContent = info.icon;
+            if (iconEl) iconEl.innerHTML = info.icon;
             if (titleEl) titleEl.textContent = info.title;
             if (descEl) descEl.textContent = info.desc;
-            if (locEl) locEl.textContent = '📍 ' + (uyduLocName || 'Türkiye');
+            if (locEl) { locEl.innerHTML = ic('pin'); locEl.append(' ' + (uyduLocName || 'Türkiye')); }
         }
 
         function loadUyduMap(layer) {
@@ -3063,7 +3124,7 @@
                 container.innerHTML = results.map((r, i) => {
                     const cityName = region.cities[i];
                     const desc = r ? r.desc : '—';
-                    const icon = r ? r.icon : '❓';
+                    const icon = r ? r.icon : ic('question');
                     const temp = r ? r.temp + '°' : '—';
                     const tempDisplay = (r && r.maxTemp !== null && r.minTemp !== null)
                         ? `<span style="color:#f87171;font-weight:800;">${r.maxTemp}°</span><span style="color:var(--text-muted);font-size:0.75rem;font-weight:700;margin:0 1px">/</span><span style="color:#60a5fa;font-weight:800;">${r.minTemp}°</span>`
@@ -3076,7 +3137,7 @@
                         </div>
                         <div class="bcr-icon">${icon}</div>
                         <div class="bcr-temp">${tempDisplay}</div>
-                        <div class="bcr-arrow">›</div>
+                        <div class="bcr-arrow">${ic('chevron')}</div>
                     </div>`;
                 }).join('');
             }
@@ -3285,11 +3346,11 @@
                         city: city,
                         temp: Math.round(data.current.temperature_2m),
                         desc: getWeatherDesc(data.current.weather_code),
-                        iconChar: getWeatherIcon(data.current.weather_code)
+                        iconChar: ''
                     }
                 });
             } else {
-                const title = `${getWeatherIcon(data.current.weather_code)} ${city}`;
+                const title = city;
                 new Notification(title, { 
                     body: `${Math.round(data.current.temperature_2m)}°C - ${getWeatherDesc(data.current.weather_code)}\nHissedilen: ${Math.round(data.current.feels_like)}°C`,
                     icon: './logo.png'
@@ -3316,40 +3377,40 @@
         function getTipCard(code, temp, wind) {
             let emoji, label, body;
             if (code >= 95) {
-                emoji = '⛈️'; label = 'Fırtına Uyarısı';
+                emoji = ic('storm'); label = 'Fırtına Uyarısı';
                 body = 'Güçlü gök gürültülü sağanak bekleniyor. Şemsiyenizi ve yağmurluk giysilerinizi yanınıza alın, mümkünse dışarı çıkmayın.';
             } else if (code >= 80) {
-                emoji = '🌧️'; label = 'Yağışlı Hava';
+                emoji = ic('rain'); label = 'Yağışlı Hava';
                 body = 'Bugün yoğun yağış var. Şemsiye şart! Araç kullanıyorsanız yavaş gidin, yol kayganlığına dikkat edin.';
             } else if (code >= 70) {
-                emoji = '❄️'; label = 'Karlı Hava';
+                emoji = ic('snow'); label = 'Karlı Hava';
                 body = 'Kar yağışı bekleniyor. Sıcak giyin; eldiven, bere ve kalorifer görevi gören bot şart. Trafikte mesafeyi açın.';
             } else if (code >= 60) {
-                emoji = '☂️'; label = 'Yağmur Var';
+                emoji = ic('umbrella'); label = 'Yağmur Var';
                 body = 'Hafif yağmur bekleniyor. Şemsiye ve su geçirmez ayakkabı işe yarar. İnce yağmur anlık kaybolabilir.';
             } else if (code >= 45) {
-                emoji = '🌫️'; label = 'Sis ve Pus';
+                emoji = ic('fog'); label = 'Sis ve Pus';
                 body = 'Görüş mesafesi düşük. Araç sürerken sis farlarını yakın, hızı kesin düşürün.';
             } else if (temp >= 35) {
-                emoji = '🥵'; label = 'Bunaltıcı Sıcaklık';
+                emoji = ic('hot'); label = 'Bunaltıcı Sıcaklık';
                 body = 'Hava çok sıcak! Bol su için, açık renkli bol giysiler giyin, öğlen 11-16 arasında doğrudan güneşten uzak durun.';
             } else if (temp >= 28) {
-                emoji = '😎'; label = 'Sıcak ve Güneşli';
+                emoji = ic('cool'); label = 'Sıcak ve Güneşli';
                 body = 'Güneş kremi sürmeyi unutmayın, güneş gözlüğü takın. Spor yapıyorsanız erken saatleri tercih edin.';
             } else if (temp <= 0) {
-                emoji = '🥶'; label = 'Dondurucu Soğuk';
+                emoji = ic('cold'); label = 'Dondurucu Soğuk';
                 body = 'Sıfırın altında! Birkaç kat giyin, özellikle baş, boyun ve ellerinizi koruyun. Boru donması ihtimaline karşı ön alın.';
             } else if (temp <= 10) {
-                emoji = '🧥'; label = 'Soğuk Hava';
+                emoji = ic('coat'); label = 'Soğuk Hava';
                 body = 'Dışarıda montunuzu giyin. Katmanlı giyinmek sıcak tutar. Özellikle sabah/akşam soğuk hissedilebilir.';
             } else if (wind > 40) {
-                emoji = '💨'; label = 'Rüzgarlı Hava';
+                emoji = ic('wind'); label = 'Rüzgarlı Hava';
                 body = 'Kuvvetli rüzgar var. Şemsiye ters dönebilir, deniz ve göl kıyılarında dikkatli olun.';
             } else {
-                emoji = '🌤️'; label = 'Güzel Bir Gün';
+                emoji = ic('partly'); label = 'Güzel Bir Gün';
                 body = 'Hava oldukça hoş. Yürüyüş, bisiklet veya açık hava aktiviteleri için ideal bir gün!';
             }
-            return `<div class="tip-card"><span class="tip-emoji">${emoji}</span><div class="tip-text"><span class="tip-label">💡 Günün Önerisi — ${label}</span><span class="tip-body">${body}</span></div></div>`;
+            return `<div class="tip-card"><span class="tip-emoji">${emoji}</span><div class="tip-text"><span class="tip-label">${ic('bulb')} Günün Önerisi — ${label}</span><span class="tip-body">${body}</span></div></div>`;
         }
 
         // ── BÖLGE FİLTRE CHİPLERİ ──
@@ -3379,7 +3440,7 @@
                 if (!prev || prev.city !== city || Math.abs(Date.now() - prev.time) > 3600000 * 6) return '';
                 const diff = Math.round(temp - prev.temp);
                 if (diff === 0) return '';
-                const arrow = diff > 0 ? '↑' : '↓';
+                const arrow = diff > 0 ? ic('up') : ic('down');
                 const color = diff > 0 ? '#f97316' : '#38bdf8';
                 return `<span style="display:inline-flex;align-items:center;gap:3px;font-size:0.75rem;font-weight:800;color:${color};background:${color}18;border:1px solid ${color}40;border-radius:100px;padding:2px 9px;margin-left:8px;">${arrow} ${Math.abs(diff)}° değişti</span>`;
             } catch { return ''; }
@@ -3387,12 +3448,12 @@
 
         // ── PAYLAŞ BUTONU ──
         function shareWeather(city, temp, desc) {
-            const text = `📍 ${city} — ${temp}°C, ${desc}\nMuGöl Hava Durumu ile bakıldı 🌤️\nhttps://mugol-portal.github.io`;
+            const text = `${city} — ${temp}°C, ${desc}\nMuGöl Hava Durumu ile bakıldı\nhttps://mugol-portal.github.io`;
             if (navigator.share) {
                 navigator.share({ title: 'MuGöl Hava Durumu', text });
             } else if (navigator.clipboard) {
                 navigator.clipboard.writeText(text).then(() => {
-                    showToast('📋 Panoya kopyalandı!');
+                    showToast('Panoya kopyalandı!');
                 });
             }
         }
@@ -3405,13 +3466,13 @@
         }
 
         // ── Bağlantı durumu + arka plandan dönünce otomatik yenileme ──
-        window.addEventListener('offline', () => showToast('📡 Çevrimdışısın — son veriler gösteriliyor'));
-        window.addEventListener('online', () => { showToast('✅ Bağlantı geri geldi, yenileniyor…'); try { refreshWeather(); } catch (_) {} });
+        window.addEventListener('offline', () => showToast('Çevrimdışısın — son veriler gösteriliyor'));
+        window.addEventListener('online', () => { showToast('Bağlantı geri geldi, yenileniyor…'); try { refreshWeather(); } catch (_) {} });
         let _hiddenAt = 0;
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) { _hiddenAt = Date.now(); return; }
             if (_hiddenAt && Date.now() - _hiddenAt > 10 * 60 * 1000 && navigator.onLine !== false) {
-                _hiddenAt = 0; showToast('🔄 Veriler güncelleniyor…'); try { refreshWeather(); } catch (_) {}
+                _hiddenAt = 0; showToast('Veriler güncelleniyor…'); try { refreshWeather(); } catch (_) {}
             }
         });
 
@@ -3427,7 +3488,7 @@
                 const a = document.createElement('a'); a.href = dataUrl; a.download = filename; a.style.display = 'none';
                 document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500);
                 showToast('Bu cihazda paylaşım desteklenmiyor, görsel indirildi');
-            } catch (err) { if (err && err.name !== 'AbortError') showToast('⚠️ Paylaşılamadı'); }
+            } catch (err) { if (err && err.name !== 'AbortError') showToast('Paylaşılamadı'); }
             return false;
         }
 
@@ -3457,9 +3518,9 @@
             const btn = e.currentTarget;
             const region = REGIONS[regionIndex];
             const rows = document.querySelectorAll(`#region-${regionIndex} .bolge-city-row`);
-            if (!rows.length) { showToast('⏳ Veriler henüz yüklenmedi, lütfen bekleyin.'); return; }
+            if (!rows.length) { showToast('Veriler henüz yüklenmedi, lütfen bekleyin.'); return; }
             const origText = btn.innerHTML;
-            btn.innerHTML = '⏳';
+            btn.innerHTML = ic('loader');
             btn.disabled = true;
 
             try {
@@ -3471,7 +3532,7 @@
                     allCities = cachedResults.map((r, i) => ({
                         name: region.cities[i],
                         desc: r ? r.desc : '—',
-                        icon: r ? r.icon : '❓',
+                        icon: r ? r.icon : ic('question'),
                         code: r ? r.code : null,
                         tempNow: r && r.temp != null ? r.temp : null,
                         maxTemp: r && r.maxTemp != null ? r.maxTemp : null,
@@ -3493,7 +3554,7 @@
                         allCities.push({
                             name: row.querySelector('.bcr-name')?.textContent?.trim() || '',
                             desc: row.querySelector('.bcr-desc')?.textContent?.trim() || '',
-                            icon: row.querySelector('.bcr-icon')?.textContent?.trim() || '',
+                            icon: row.querySelector('.bcr-icon')?.innerHTML?.trim() || '',
                             code: null,
                             tempNow: isNaN(rawTemp) ? null : rawTemp,
                             maxTemp: maxT ? parseInt(maxT, 10) : null,
@@ -3560,7 +3621,6 @@
                         ? { text:'#0f1f33', sub:'rgba(15,31,51,0.72)', line:'rgba(15,31,51,0.24)', hot:'#d9382c', cold:'#1c6fd1', zebra:'rgba(15,31,51,0.045)', shadow:'rgba(255,255,255,0)', band:{hot:'217,56,44', cold:'28,111,209'} }
                         : { text:'#ffffff', sub:'rgba(255,255,255,0.78)', line:'rgba(255,255,255,0.40)', hot:'#ff8f85', cold:'#7cc4ff', zebra:'rgba(255,255,255,0.035)', shadow:'rgba(0,8,24,0.85)', band:{hot:'255,143,133', cold:'124,196,255'} };
                     const F = (w,s) => `${w} ${s}px 'Nunito', sans-serif`;
-                    const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
 
                     const fc = document.createElement('canvas');
                     fc.width = PW; fc.height = TOTAL_H;
@@ -3602,11 +3662,7 @@
                         while (s.length > 1 && mw(s + '…', font) > maxW) s = s.slice(0,-1);
                         return s + '…';
                     };
-                    const em = (ch, x, y, size, align='center') => {
-                        ctx.save(); ctx.font = `${size}px ${EMOJI}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
-                        ctx.shadowColor = 'rgba(0,8,24,0.45)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
-                        ctx.fillText(ch, x, y); ctx.restore();
-                    };
+                    const em = (ch, x, y, size, align='center') => drawIcon(ctx, ch, x, y, size, align, T.text);
                     const hline = (x1, x2, y, color) => {
                         ctx.save(); ctx.strokeStyle = color || T.line; ctx.lineWidth = 2;
                         ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore();
@@ -3707,7 +3763,7 @@
                                 const ry = top0 + i * rH, cy = ry + rH / 2;
                                 if (i > 0) hline(x0, x0 + colW, ry, LIGHT ? 'rgba(15,31,51,0.14)' : 'rgba(255,255,255,0.22)');
                                 ctx.save(); ctx.fillStyle = tempCol(c.tempNow); rr(x0, cy - rH * 0.30, 5, rH * 0.60, 2.5); ctx.fill(); ctx.restore();
-                                em(c.icon || '🌡️', x0 + 38, cy, 34);
+                                em(c.icon || ic('therm'), x0 + 38, cy, 34);
                                 tx(c.name, x0 + 68, cy - 11, F(800, 26), T.text, 'left', 'middle', '0px', nowX - 80 - (x0 + 68));
                                 tx(c.desc, x0 + 68, cy + 16, F(700, 17), T.sub, 'left', 'middle', '0px', nowX - 80 - (x0 + 68));
                                 tx(c.tempNow != null ? `${c.tempNow}°` : '—', nowX, cy, F(900, 38), T.text, 'right', 'middle');
@@ -3746,7 +3802,7 @@
                         // sıcaklığa göre renkli işaret çubuğu
                         ctx.save(); ctx.fillStyle = tempCol(c.tempNow); rr(PADX, cy - rowH * 0.28, 5, rowH * 0.56, 2.5); ctx.fill(); ctx.restore();
                         tx(c.name, PADX + 20, cy, F(800, nameSz), T.text, 'left', 'middle', '0px', iconX - iconSz / 2 - 14 - (PADX + 20));
-                        em(c.icon || '🌡️', iconX, cy + 1, iconSz);
+                        em(c.icon || ic('therm'), iconX, cy + 1, iconSz);
                         tx(c.desc, descX, cy, F(700, descSz), T.sub, 'left', 'middle', '0px', descMax);
                         tx(c.tempNow != null ? `${c.tempNow}°` : '—', colNowX, cy, F(900, tempSz), T.text, 'right', 'middle');
                         tx(c.maxTemp != null ? `${c.maxTemp}°` : '—', colMaxX, cy, F(800, smallTempSz), T.hot, 'right', 'middle');
@@ -3818,14 +3874,14 @@
                                 background:rgba(255,255,255,0.08);color:#93c5fd;font-size:1.2rem;
                                 cursor:pointer;display:flex;align-items:center;justify-content:center;
                                 font-family:'Nunito',sans-serif;
-                            ">✕</button>
+                            ">${ic('x')}</button>
                         </div>
 
                         <!-- Arka plan seçici -->
                         <div id="png-theme-row" style="display:flex;gap:8px;margin-bottom:12px;">
-                            <button data-theme="photo" class="png-theme-btn">📷 Fotoğraf</button>
-                            <button data-theme="dark" class="png-theme-btn">🌙 Koyu</button>
-                            <button data-theme="light" class="png-theme-btn">☀️ Açık</button>
+                            <button data-theme="photo" class="png-theme-btn">${ic('camera')} Fotoğraf</button>
+                            <button data-theme="dark" class="png-theme-btn">${ic('moon')} Koyu</button>
+                            <button data-theme="light" class="png-theme-btn">${ic('sun')} Açık</button>
                         </div>
                         <style>
                             .png-theme-btn{flex:1;padding:11px 6px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#cfe3f7;font-family:'Nunito',sans-serif;font-weight:800;font-size:0.85rem;cursor:pointer;}
@@ -3837,14 +3893,14 @@
                         </div>
 
                         <!-- İndir butonu -->
-                        <button id="modal-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">📤 Paylaş</button>
+                        <button id="modal-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">${ic('upload')} Paylaş</button>
                         <button id="modal-download-btn" style="
                             width:100%;padding:16px;border-radius:14px;border:none;
                             background:linear-gradient(135deg,#38bdf8,#818cf8);
                             color:#071628;font-family:'Nunito',sans-serif;font-weight:900;
                             font-size:1rem;cursor:pointer;letter-spacing:0.02em;
                             box-shadow:0 8px 24px rgba(56,189,248,0.35);
-                        ">⬇ PNG İndir</button>
+                        ">${ic('download')} PNG İndir</button>
                     </div>
                 `;
                 document.body.appendChild(modal);
@@ -3870,7 +3926,7 @@
                 // İlk önizlemeyi render et
                 renderPreview();
 
-            } catch(err) { console.error(err); showToast('⚠️ PNG oluşturulamadı: ' + err.message); }
+            } catch(err) { console.error(err); showToast('PNG oluşturulamadı: ' + err.message); }
             btn.innerHTML = origText;
             btn.disabled = false;
         }
@@ -3884,7 +3940,7 @@
             if (e) e.stopPropagation();
             const btn = e && e.currentTarget;
             const origText = btn ? btn.innerHTML : '';
-            if (btn) { btn.innerHTML = '⏳'; btn.disabled = true; }
+            if (btn) { btn.innerHTML = ic('loader'); btn.disabled = true; }
             try {
                 try {
                     const nunitoFont = new FontFace('Nunito', 'url(https://fonts.gstatic.com/s/nunito/v26/XRXI3I6Li01BKofiOc5wtlZ2di8HDIkh.woff2)');
@@ -4068,7 +4124,7 @@
                     REGIONS.forEach(g => {
                         const nm = g.name.replace(' Bölgesi', '');
                         const font = F(900, 25);
-                        const w = mw(`${g.emoji}  ${nm}`, font) + 42;
+                        const w = mw(nm, font) + 42 + 36;
                         if (chipX + w > PW - PADX) { chipX = PADX; chipY += chipH + chipGap; }
                         ctx.save();
                         ctx.fillStyle = LIGHT ? 'rgba(255,255,255,0.75)' : 'rgba(5,14,38,0.72)';
@@ -4078,7 +4134,8 @@
                         ctx.strokeStyle = rgbaOf(g.color, LIGHT ? 0.75 : 0.85); ctx.lineWidth = 2;
                         rr(chipX, chipY, w, chipH, chipH / 2); ctx.stroke();
                         ctx.restore();
-                        tx(`${g.emoji}  ${nm}`, chipX + 21, chipY + chipH / 2 + 1, font, T.text, 'left', 'middle');
+                        drawIcon(ctx, g.emoji, chipX + 21, chipY + chipH / 2, 26, 'left', T.text);
+                        tx(nm, chipX + 57, chipY + chipH / 2 + 1, font, T.text, 'left', 'middle');
                         chipX += w + chipGap;
                     });
 
@@ -4120,21 +4177,21 @@
                     <div style="width:100%;max-width:420px;">
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
                             <span style="font-family:'Nunito',sans-serif;font-weight:900;font-size:1.1rem;color:#f0f6ff;">Giriş Görseli</span>
-                            <button id="intro-close-btn" style="width:36px;height:36px;border-radius:10px;border:none;background:rgba(255,255,255,0.08);color:#93c5fd;font-size:1.2rem;cursor:pointer;">✕</button>
+                            <button id="intro-close-btn" style="width:36px;height:36px;border-radius:10px;border:none;background:rgba(255,255,255,0.08);color:#93c5fd;font-size:1.2rem;cursor:pointer;">${ic('x')}</button>
                         </div>
                         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-                            <button data-theme="sky" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">🌤️ Gökyüzü</button>
-                            <button data-theme="photo" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">📷 Fotoğraf</button>
-                            <button data-theme="dark" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">🌙 Koyu</button>
-                            <button data-theme="light" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">☀️ Açık</button>
+                            <button data-theme="sky" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">${ic('partly')} Gökyüzü</button>
+                            <button data-theme="photo" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">${ic('camera')} Fotoğraf</button>
+                            <button data-theme="dark" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">${ic('moon')} Koyu</button>
+                            <button data-theme="light" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">${ic('sun')} Açık</button>
                         </div>
                         <style>
                             .png-theme-btn{flex:1;padding:11px 6px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#cfe3f7;font-family:'Nunito',sans-serif;font-weight:800;font-size:0.85rem;cursor:pointer;}
                             .png-theme-btn.active{border-color:#38bdf8;background:rgba(56,189,248,0.18);color:#fff;}
                         </style>
                         <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);margin-bottom:14px;line-height:0;"><img id="intro-preview-img" style="width:100%;display:block;" /></div>
-                        <button id="intro-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">📤 Paylaş</button>
-                        <button id="intro-download-btn" style="width:100%;padding:16px;border-radius:14px;border:none;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#071628;font-family:'Nunito',sans-serif;font-weight:900;font-size:1rem;cursor:pointer;box-shadow:0 8px 24px rgba(56,189,248,0.35);">⬇ PNG İndir</button>
+                        <button id="intro-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">${ic('upload')} Paylaş</button>
+                        <button id="intro-download-btn" style="width:100%;padding:16px;border-radius:14px;border:none;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#071628;font-family:'Nunito',sans-serif;font-weight:900;font-size:1rem;cursor:pointer;box-shadow:0 8px 24px rgba(56,189,248,0.35);">${ic('download')} PNG İndir</button>
                     </div>`;
                 document.body.appendChild(modal);
                 const render = () => {
@@ -4153,7 +4210,7 @@
                     setTimeout(() => { document.body.removeChild(link); modal.remove(); }, 500);
                 };
                 render();
-            } catch (err) { console.error(err); showToast('⚠️ PNG oluşturulamadı: ' + err.message); }
+            } catch (err) { console.error(err); showToast('PNG oluşturulamadı: ' + err.message); }
             if (btn) { btn.innerHTML = origText; btn.disabled = false; }
         }
 
@@ -4161,9 +4218,9 @@
             e.stopPropagation();
             const btn = e.currentTarget;
             const d = cityDataCache;
-            if (!d.city || !d.current) { showToast('⏳ Veriler henüz yüklenmedi, lütfen bekleyin.'); return; }
+            if (!d.city || !d.current) { showToast('Veriler henüz yüklenmedi, lütfen bekleyin.'); return; }
             const origText = btn.innerHTML;
-            btn.innerHTML = '⏳';
+            btn.innerHTML = ic('loader');
             btn.disabled = true;
 
             try {
@@ -4222,7 +4279,6 @@
                     };
 
                     const F = (w,s) => `${w} ${s}px 'Nunito', sans-serif`;
-                    const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
 
                     const rr = (ctx,x,y,w,h,r) => {
                         ctx.beginPath();
@@ -4269,12 +4325,7 @@
                         ctx.restore();
                     };
                     const mw = (s, font, ls='0px') => { ctx.save(); ctx.font = font; ctx.letterSpacing = ls; const w = ctx.measureText(s).width; ctx.restore(); return w; };
-                    const em = (ch, x, y, size, align='center', base='middle') => {
-                        ctx.save();
-                        ctx.font = `${size}px ${EMOJI}`; ctx.textAlign = align; ctx.textBaseline = base;
-                        ctx.fillText(ch, x, y);
-                        ctx.restore();
-                    };
+                    const em = (ch, x, y, size, align='center') => drawIcon(ctx, ch, x, y, size, align, T.text);
                     const fit = (s, maxW, font) => {
                         s = String(s == null ? '' : s);
                         if (mw(s, font) <= maxW) return s;
@@ -4426,10 +4477,10 @@
                     if (d.sunriseTime && d.sunsetTime) {
                         const sy = heroY + 150, sf = F(800, 23);
                         const w1 = mw(String(d.sunriseTime), sf);
-                        em('🌅', PADX + 14, sy, 24);
+                        em(ic('sunrise'), PADX + 14, sy, 24);
                         tx(d.sunriseTime, PADX + 36, sy, sf, T.sub, 'left', 'middle');
                         const x2 = PADX + 36 + w1 + 30;
-                        em('🌇', x2 + 14, sy, 24);
+                        em(ic('sunset'), x2 + 14, sy, 24);
                         tx(d.sunsetTime, x2 + 36, sy, sf, T.sub, 'left', 'middle');
                     }
 
@@ -4455,7 +4506,7 @@
                     // Hava ikonu
                     ctx.save();
                     ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 22;
-                    em(d.current.__icon || '☁️', icx, icy, 200);
+                    em(d.current.__icon || ic('cloud'), icx, icy, 200);
                     ctx.restore();
 
                     // En yüksek / en düşük / hissedilen
@@ -4478,9 +4529,9 @@
                     hline(PADX, PW - PADX, statsTop);
                     hline(PADX, PW - PADX, statsTop + statsH);
                     const stats = [
-                        { icon:'💧', val:`${d.current.relative_humidity_2m}%`, label:'NEM' },
-                        { icon:'💨', val:`${Math.round(d.current.wind_speed_10m)} km/s`, label:'RÜZGAR' },
-                        { icon:'⏲️', val:`${Math.round(d.current.pressure_msl)} hPa`, label:'BASINÇ' },
+                        { icon:ic('drop'), val:`${d.current.relative_humidity_2m}%`, label:'NEM' },
+                        { icon:ic('wind'), val:`${Math.round(d.current.wind_speed_10m)} km/s`, label:'RÜZGAR' },
+                        { icon:ic('gauge'), val:`${Math.round(d.current.pressure_msl)} hPa`, label:'BASINÇ' },
                     ];
                     const sw = CW / 3;
                     stats.forEach((s, i) => {
@@ -4639,7 +4690,7 @@
                                 background:rgba(255,255,255,0.08);color:#93c5fd;font-size:1.2rem;
                                 cursor:pointer;display:flex;align-items:center;justify-content:center;
                                 font-family:'Nunito',sans-serif;
-                            ">✕</button>
+                            ">${ic('x')}</button>
                         </div>
 
                         <div style="display:flex;gap:10px;margin-bottom:14px;">
@@ -4648,27 +4699,27 @@
                                 background:rgba(96,200,245,0.12);color:#60c8f5;
                                 font-family:'Nunito',sans-serif;font-weight:800;font-size:0.82rem;
                                 cursor:pointer;letter-spacing:0.03em;transition:all 0.2s;
-                            ">🌙 KOYU TEMA</button>
+                            ">${ic('moon')} KOYU TEMA</button>
                             <button id="city-theme-light-btn" style="
                                 flex:1;padding:10px;border-radius:12px;border:2px solid rgba(255,255,255,0.15);
                                 background:rgba(255,255,255,0.05);color:#94a3b8;
                                 font-family:'Nunito',sans-serif;font-weight:800;font-size:0.82rem;
                                 cursor:pointer;letter-spacing:0.03em;transition:all 0.2s;
-                            ">☀️ AÇIK TEMA</button>
+                            ">${ic('sun')} AÇIK TEMA</button>
                         </div>
 
                         <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);margin-bottom:14px;line-height:0;">
                             <img id="city-png-preview-img" style="width:100%;display:block;" />
                         </div>
 
-                        <button id="city-modal-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">📤 Paylaş</button>
+                        <button id="city-modal-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">${ic('upload')} Paylaş</button>
                         <button id="city-modal-download-btn" style="
                             width:100%;padding:16px;border-radius:14px;border:none;
                             background:linear-gradient(135deg,#38bdf8,#818cf8);
                             color:#071628;font-family:'Nunito',sans-serif;font-weight:900;
                             font-size:1rem;cursor:pointer;letter-spacing:0.02em;
                             box-shadow:0 8px 24px rgba(56,189,248,0.35);
-                        ">⬇ PNG İndir</button>
+                        ">${ic('download')} PNG İndir</button>
                     </div>
                 `;
                 document.body.appendChild(cModal);
@@ -4714,7 +4765,7 @@
 
                 renderCityPreview();
 
-            } catch(err) { console.error(err); showToast('⚠️ PNG oluşturulamadı: ' + err.message); }
+            } catch(err) { console.error(err); showToast('PNG oluşturulamadı: ' + err.message); }
             btn.innerHTML = origText;
             btn.disabled = false;
         }
