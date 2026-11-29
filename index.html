@@ -3404,6 +3404,40 @@
             clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('show'), 2500);
         }
 
+        // ── Bağlantı durumu + arka plandan dönünce otomatik yenileme ──
+        window.addEventListener('offline', () => showToast('📡 Çevrimdışısın — son veriler gösteriliyor'));
+        window.addEventListener('online', () => { showToast('✅ Bağlantı geri geldi, yenileniyor…'); try { refreshWeather(); } catch (_) {} });
+        let _hiddenAt = 0;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) { _hiddenAt = Date.now(); return; }
+            if (_hiddenAt && Date.now() - _hiddenAt > 10 * 60 * 1000 && navigator.onLine !== false) {
+                _hiddenAt = 0; showToast('🔄 Veriler güncelleniyor…'); try { refreshWeather(); } catch (_) {}
+            }
+        });
+
+        // ── PNG paylaş (Web Share API; desteklenmiyorsa indirir) ──
+        async function sharePngData(dataUrl, filename) {
+            try {
+                const blob = await (await fetch(dataUrl)).blob();
+                const file = new File([blob], filename, { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: 'MuGöl Hava Durumu', text: 'MuGöl Hava Durumu · mugol-portal.github.io' });
+                    return true;
+                }
+                const a = document.createElement('a'); a.href = dataUrl; a.download = filename; a.style.display = 'none';
+                document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500);
+                showToast('Bu cihazda paylaşım desteklenmiyor, görsel indirildi');
+            } catch (err) { if (err && err.name !== 'AbortError') showToast('⚠️ Paylaşılamadı'); }
+            return false;
+        }
+
+        // ── Erişilebilirlik: title'ı olan ikon düğmelerine aria-label ver ──
+        function labelButtons() {
+            document.querySelectorAll('button[title]:not([aria-label]), a[title]:not([aria-label])').forEach(b => b.setAttribute('aria-label', b.getAttribute('title')));
+        }
+        labelButtons();
+        let _lblT; new MutationObserver(() => { clearTimeout(_lblT); _lblT = setTimeout(labelButtons, 400); }).observe(document.body, { childList: true, subtree: true });
+
         if (localStorage.getItem('theme') === 'light') {
             document.body.classList.add('light-mode');
             document.documentElement.classList.add('light-mode-html');
@@ -3423,7 +3457,7 @@
             const btn = e.currentTarget;
             const region = REGIONS[regionIndex];
             const rows = document.querySelectorAll(`#region-${regionIndex} .bolge-city-row`);
-            if (!rows.length) { alert('Veriler henüz yüklenmedi, lütfen bekleyin.'); return; }
+            if (!rows.length) { showToast('⏳ Veriler henüz yüklenmedi, lütfen bekleyin.'); return; }
             const origText = btn.innerHTML;
             btn.innerHTML = '⏳';
             btn.disabled = true;
@@ -3624,16 +3658,64 @@
                     // ── BAŞLIK ──
                     tx(`HAVA DURUMU  ·  ${gunAdi.toLocaleUpperCase('tr-TR')}`, PADX, 50, F(800, 19), accText, 'left', 'middle', '3px');
                     tx(region.name, PADX, 82, F(900, 80), T.text, 'left', 'top', '-1px', CW - 210);
-                    // Sağ üst: büyük gün numarası
-                    const dayNum = String(new Date().getDate());
-                    const ayYil = new Date().toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }).toLocaleUpperCase('tr-TR');
-                    tx(dayNum, PW - PADX, 36, F(900, 84), T.text, 'right', 'top', '-2px');
-                    tx(ayYil, PW - PADX, 128, F(800, 15), accText, 'right', 'top', '2px');
+                    // Sağ üst: takvim yaprağı tarzı tarih rozeti
+                    {
+                        const dNow = new Date();
+                        const dayNum = String(dNow.getDate());
+                        const monName = dNow.toLocaleDateString('tr-TR', { month: 'long' }).toLocaleUpperCase('tr-TR');
+                        const bw = 150, bh = 150, bx = PW - PADX - bw, by = 24, cxm = bx + bw / 2;
+                        ctx.save();
+                        ctx.shadowColor = 'rgba(0,8,24,0.45)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+                        ctx.fillStyle = LIGHT ? 'rgba(255,255,255,0.88)' : 'rgba(10,20,40,0.55)';
+                        rr(bx, by, bw, bh, 24); ctx.fill();
+                        ctx.restore();
+                        ctx.save(); rr(bx, by, bw, bh, 24); ctx.clip();
+                        const hg = ctx.createLinearGradient(bx, by, bx + bw, by + 44);
+                        hg.addColorStop(0, accent); hg.addColorStop(1, rgba(accent, 0.75));
+                        ctx.fillStyle = hg; ctx.fillRect(bx, by, bw, 44);
+                        ctx.restore();
+                        ctx.save(); ctx.strokeStyle = LIGHT ? 'rgba(15,31,51,0.18)' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2; rr(bx + 1, by + 1, bw - 2, bh - 2, 23); ctx.stroke(); ctx.restore();
+                        // takvim halkaları
+                        ctx.save(); ctx.fillStyle = LIGHT ? '#0f1f33' : '#ffffff';
+                        [bx + 40, bx + bw - 40].forEach(rx => { ctx.beginPath(); ctx.arc(rx, by + 2, 5, 0, Math.PI * 2); ctx.fill(); });
+                        ctx.restore();
+                        tx(monName, cxm, by + 25, F(900, 20), '#ffffff', 'center', 'middle', '3px', bw - 20);
+                        tx(dayNum, cxm, by + 92, F(900, 74), T.text, 'center', 'middle', '-2px');
+                        tx(`${gunAdi.toLocaleUpperCase('tr-TR')} · ${dNow.getFullYear()}`, cxm, by + 133, F(800, 15), T.sub, 'center', 'middle', '1.5px', bw - 16);
+                    }
 
                     ctx.save(); ctx.fillStyle = accent; rr(PADX, HDR_H - 32, 84, 6, 3); ctx.fill(); ctx.restore();
                     tx(`${cities.length} İL · ANLIK DURUM`, PADX + 104, HDR_H - 29, F(800, 16), T.sub, 'left', 'middle', '2.5px');
 
                     // ── İL LİSTESİ ──
+                    const tempCol = t => t == null ? '#cbd5e1' : t <= 0 ? '#a5dcff' : t < 10 ? '#7cc4ff' : t < 20 ? '#8fe3b0' : t < 28 ? '#ffd36e' : '#ff8f85';
+                    if (cities.length >= 15) {
+                        // Çok illi bölgeler: iki sütun, daha ferah satırlar (açıklama ismin altında)
+                        const GAP = 40, colW = (CW - GAP) / 2;
+                        const per = Math.ceil(cities.length / 2);
+                        hline(PADX, PW - PADX, HDR_H + 36, accText); hline(PADX, PW - PADX, HDR_H + 38, accText);
+                        const lt = HDR_H + 38, avail = TOTAL_H - FOOT_H - lt - 16;
+                        const rH = clamp(Math.floor(avail / per), 60, 104);
+                        const used = rH * per, top0 = lt + Math.max(0, Math.floor((avail - used) / 2));
+                        [0, 1].forEach(col => {
+                            const x0 = PADX + col * (colW + GAP);
+                            const nowX = x0 + colW - 126, maxX = x0 + colW - 62, minX = x0 + colW;
+                            tx('ŞU AN', nowX, lt - 22 + 0, F(800, 12), T.sub, 'right', 'middle', '1.5px');
+                            tx('MAKS', maxX, lt - 22, F(800, 12), T.sub, 'right', 'middle', '1.5px');
+                            tx('MİN', minX, lt - 22, F(800, 12), T.sub, 'right', 'middle', '1.5px');
+                            cities.slice(col * per, col * per + per).forEach((c, i) => {
+                                const ry = top0 + i * rH, cy = ry + rH / 2;
+                                if (i > 0) hline(x0, x0 + colW, ry, LIGHT ? 'rgba(15,31,51,0.14)' : 'rgba(255,255,255,0.22)');
+                                ctx.save(); ctx.fillStyle = tempCol(c.tempNow); rr(x0, cy - rH * 0.30, 5, rH * 0.60, 2.5); ctx.fill(); ctx.restore();
+                                em(c.icon || '🌡️', x0 + 38, cy, 34);
+                                tx(c.name, x0 + 68, cy - 11, F(800, 26), T.text, 'left', 'middle', '0px', nowX - 80 - (x0 + 68));
+                                tx(c.desc, x0 + 68, cy + 16, F(700, 17), T.sub, 'left', 'middle', '0px', nowX - 80 - (x0 + 68));
+                                tx(c.tempNow != null ? `${c.tempNow}°` : '—', nowX, cy, F(900, 38), T.text, 'right', 'middle');
+                                tx(c.maxTemp != null ? `${c.maxTemp}°` : '—', maxX, cy, F(800, 22), T.hot, 'right', 'middle');
+                                tx(c.minTemp != null ? `${c.minTemp}°` : '—', minX, cy, F(800, 22), T.cold, 'right', 'middle');
+                            });
+                        });
+                    } else {
                     const colNowX = PW - PADX - 215, colMaxX = PW - PADX - 105, colMinX = PW - PADX;
                     const labY = HDR_H + 14;
                     tx('ŞU AN', colNowX, labY, F(800, 13), T.sub, 'right', 'middle', '2px');
@@ -3652,7 +3734,6 @@
                     const tempSz = clamp(Math.round(rowH * 0.58), 22, 54);
                     const smallTempSz = clamp(Math.round(rowH * 0.40), 17, 34);
                     const iconSz = clamp(Math.round(rowH * 0.54), 22, 46);
-                    const tempCol = t => t == null ? '#cbd5e1' : t <= 0 ? '#a5dcff' : t < 10 ? '#7cc4ff' : t < 20 ? '#8fe3b0' : t < 28 ? '#ffd36e' : '#ff8f85';
                     const iconX = PADX + 352, descX = PADX + 404;
                     const descMax = (colNowX - mw('88°', F(900, tempSz)) - 28) - descX;
 
@@ -3671,6 +3752,8 @@
                         tx(c.maxTemp != null ? `${c.maxTemp}°` : '—', colMaxX, cy, F(800, smallTempSz), T.hot, 'right', 'middle');
                         tx(c.minTemp != null ? `${c.minTemp}°` : '—', colMinX, cy, F(800, smallTempSz), T.cold, 'right', 'middle');
                     });
+
+                    }
 
                     // ── ALT BİLGİ ──
                     const fTop = TOTAL_H - FOOT_H;
@@ -3754,6 +3837,7 @@
                         </div>
 
                         <!-- İndir butonu -->
+                        <button id="modal-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">📤 Paylaş</button>
                         <button id="modal-download-btn" style="
                             width:100%;padding:16px;border-radius:14px;border:none;
                             background:linear-gradient(135deg,#38bdf8,#818cf8);
@@ -3771,6 +3855,7 @@
                 document.getElementById('modal-close-btn').onclick = () => modal.remove();
                 modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.remove(); });
 
+                document.getElementById('modal-share-btn').onclick = () => sharePngData(drawAndDownload(pages[0], 1, curTheme), `${region.name.replace(/ /g,'_')}_hava.png`);
                 document.getElementById('modal-download-btn').onclick = () => {
                     const dataUrl = drawAndDownload(pages[0], 1, curTheme);
                     const link = document.createElement('a');
@@ -3785,7 +3870,7 @@
                 // İlk önizlemeyi render et
                 renderPreview();
 
-            } catch(err) { console.error(err); alert('PNG oluşturulamadı: '+err.message); }
+            } catch(err) { console.error(err); showToast('⚠️ PNG oluşturulamadı: ' + err.message); }
             btn.innerHTML = origText;
             btn.disabled = false;
         }
@@ -3935,12 +4020,24 @@
                     ctx.restore();
 
                     // ── TARİH ──
-                    tx(gunAdi, PADX, 82, F(900, 27), accText, 'left', 'middle', '5px');
-                    tx(`${gun} ${ayYil}`, PADX, 112, F(900, 56), T.text, 'left', 'top', '-1px', CW - 330);
+                    {
+                        const gp = gunAdi.charAt(0) + gunAdi.slice(1).toLocaleLowerCase('tr-TR');
+                        const cr = 54, ccx = PADX + cr, ccy = 128;
+                        ctx.save();
+                        ctx.shadowColor = 'rgba(0,12,40,0.45)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+                        const cg = ctx.createLinearGradient(ccx - cr, ccy - cr, ccx + cr, ccy + cr);
+                        cg.addColorStop(0, '#4f9bff'); cg.addColorStop(1, '#1d4ed8');
+                        ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(ccx, ccy, cr, 0, Math.PI * 2); ctx.fill();
+                        ctx.restore();
+                        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ccx, ccy, cr - 1.5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+                        tx(String(gun), ccx, ccy + 2, F(900, 62), '#ffffff', 'center', 'middle', '-2px');
+                        tx(gp, PADX + cr * 2 + 26, 108, F(900, 50), T.text, 'left', 'middle', '-0.5px', CW - 330);
+                        tx(ayYil, PADX + cr * 2 + 26, 156, F(800, 30), accText, 'left', 'middle', '1px', CW - 330);
+                    }
                     ctx.save();
                     const bar = ctx.createLinearGradient(PADX, 0, PADX + 110, 0);
                     bar.addColorStop(0, accent); bar.addColorStop(1, '#67e8f9');
-                    ctx.fillStyle = bar; rr(PADX, 196, 110, 7, 3.5); ctx.fill(); ctx.restore();
+                    ctx.fillStyle = bar; rr(PADX, 214, 110, 7, 3.5); ctx.fill(); ctx.restore();
 
                     // ── BAŞLIK ──
                     const lines = ['Bugün', 'hava durumu', 'nasıl?'];
@@ -4036,6 +4133,7 @@
                             .png-theme-btn.active{border-color:#38bdf8;background:rgba(56,189,248,0.18);color:#fff;}
                         </style>
                         <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);margin-bottom:14px;line-height:0;"><img id="intro-preview-img" style="width:100%;display:block;" /></div>
+                        <button id="intro-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">📤 Paylaş</button>
                         <button id="intro-download-btn" style="width:100%;padding:16px;border-radius:14px;border:none;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#071628;font-family:'Nunito',sans-serif;font-weight:900;font-size:1rem;cursor:pointer;box-shadow:0 8px 24px rgba(56,189,248,0.35);">⬇ PNG İndir</button>
                     </div>`;
                 document.body.appendChild(modal);
@@ -4046,6 +4144,7 @@
                 modal.querySelectorAll('.png-theme-btn').forEach(b => b.onclick = () => { curTheme = b.dataset.theme; render(); });
                 document.getElementById('intro-close-btn').onclick = () => modal.remove();
                 modal.addEventListener('click', ev => { if (ev.target === modal) modal.remove(); });
+                document.getElementById('intro-share-btn').onclick = () => sharePngData(draw(curTheme), 'MuGol_giris.png');
                 document.getElementById('intro-download-btn').onclick = () => {
                     const link = document.createElement('a');
                     link.download = `MuGol_giris${curTheme === 'sky' ? '' : '_' + curTheme}.png`;
@@ -4054,7 +4153,7 @@
                     setTimeout(() => { document.body.removeChild(link); modal.remove(); }, 500);
                 };
                 render();
-            } catch (err) { console.error(err); alert('PNG oluşturulamadı: ' + err.message); }
+            } catch (err) { console.error(err); showToast('⚠️ PNG oluşturulamadı: ' + err.message); }
             if (btn) { btn.innerHTML = origText; btn.disabled = false; }
         }
 
@@ -4062,7 +4161,7 @@
             e.stopPropagation();
             const btn = e.currentTarget;
             const d = cityDataCache;
-            if (!d.city || !d.current) { alert('Veriler henüz yüklenmedi, lütfen bekleyin.'); return; }
+            if (!d.city || !d.current) { showToast('⏳ Veriler henüz yüklenmedi, lütfen bekleyin.'); return; }
             const origText = btn.innerHTML;
             btn.innerHTML = '⏳';
             btn.disabled = true;
@@ -4135,22 +4234,13 @@
                     };
 
                     // ── Yükseklik hesabı (çizim akışıyla birebir aynı sabitler) ──
-                    const HDR_H = 150, HERO_H = 610;
-                    const SEC_GAP = 64, SEC_TITLE_H = 60;
-                    const HOURLY_H = 252;
-                    const DAILY_ROW = 78;
-                    const DETAIL_ROW = 104, DETAIL_ROWS = 2;
-                    const LIFE_ROW = 110, LIFE_ROWS = 2;
-                    const OUTFIT_H = 270;
-                    const FOOT_H = 134;
-                    const dayN = d.dailyData.length;
-                    const TOTAL_H = HDR_H + HERO_H
-                        + SEC_GAP + SEC_TITLE_H + HOURLY_H
-                        + SEC_GAP + SEC_TITLE_H + dayN * DAILY_ROW
-                        + SEC_GAP + SEC_TITLE_H + DETAIL_ROWS * DETAIL_ROW
-                        + SEC_GAP + SEC_TITLE_H + LIFE_ROWS * LIFE_ROW
-                        + SEC_GAP + SEC_TITLE_H + OUTFIT_H
-                        + FOOT_H;
+                    const HDR_H = 118, HERO_H = 466;
+                    const SEC_GAP = 36, SEC_TITLE_H = 50;
+                    const HOURLY_H = 170;
+                    const DAILY_ROW = 60;
+                    const FOOT_H = 124;
+                    const dayN = Math.min(5, d.dailyData.length);
+                    const TOTAL_H = 1350;   // bölge görseliyle aynı boyut (1080 × 1350)
 
                     const fc = document.createElement('canvas');
                     fc.width = PW; fc.height = TOTAL_H;
@@ -4225,9 +4315,14 @@
                     }
                     ctx.fillStyle = bg; ctx.fillRect(0, 0, PW, TOTAL_H);
 
-                    const icx = PW - PADX - 140, icy = HDR_H + 250;
+                    const icx = PW - PADX - 140, icy = HDR_H + 200;
                     const decoH = HDR_H + HERO_H + 80;
 
+                    // Süs katmanı ayrı bir tuvalde çizilir ve alta doğru yumuşakça solar (sert kenar kalmaz)
+                    {
+                        const decoCv = document.createElement('canvas'); decoCv.width = PW; decoCv.height = decoH;
+                        const dctx = decoCv.getContext('2d');
+                        ((ctx) => {
                     // Karlı havada beyaz metin okunurluğu için üstten hafif perde
                     if (kind === 'snow' && !isLight) {
                         const scrim = ctx.createLinearGradient(0, 0, 0, decoH);
@@ -4284,9 +4379,32 @@
                     [200, 300, 410].forEach(r => { ctx.beginPath(); ctx.arc(icx, icy, r, 0, Math.PI*2); ctx.stroke(); });
                     ctx.restore();
 
+                        })(dctx);
+                        dctx.globalCompositeOperation = 'destination-out';
+                        const fadeG = dctx.createLinearGradient(0, decoH - 300, 0, decoH);
+                        fadeG.addColorStop(0, 'rgba(0,0,0,0)'); fadeG.addColorStop(1, 'rgba(0,0,0,1)');
+                        dctx.fillStyle = fadeG; dctx.fillRect(0, decoH - 300, PW, 300);
+                        ctx.drawImage(decoCv, 0, 0);
+                    }
+
                     // ── ÜST BİLGİ: tarih solda, marka sağda ──
-                    const hdrMid = 76;
-                    tx(`${gunAdi.toLocaleUpperCase('tr-TR')} · ${tarihStr}`, PADX, hdrMid, F(800, 20), T.sub, 'left', 'middle', '3px');
+                    const hdrMid = 58;
+                    {
+                        const dNum = String(now.getDate());
+                        const monYear = now.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+                        const gp = gunAdi.charAt(0).toLocaleUpperCase('tr-TR') + gunAdi.slice(1);
+                        const cr = 33, ccx = PADX + cr, ccy = hdrMid;
+                        ctx.save();
+                        ctx.shadowColor = 'rgba(0,12,32,0.35)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
+                        const cg2 = ctx.createLinearGradient(ccx - cr, ccy - cr, ccx + cr, ccy + cr);
+                        cg2.addColorStop(0, PAL.acc); cg2.addColorStop(1, mix(PAL.acc, '#000000', 0.25));
+                        ctx.fillStyle = cg2; ctx.beginPath(); ctx.arc(ccx, ccy, cr, 0, Math.PI * 2); ctx.fill();
+                        ctx.restore();
+                        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ccx, ccy, cr - 1, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+                        tx(dNum, ccx, ccy + 1, F(900, 34), '#ffffff', 'center', 'middle', '-1px');
+                        tx(gp, PADX + cr * 2 + 18, hdrMid - 12, F(900, 27), T.text, 'left', 'middle');
+                        tx(monYear, PADX + cr * 2 + 18, hdrMid + 16, F(700, 20), T.sub, 'left', 'middle', '1px');
+                    }
 
                     const brandW = Math.max(mw('MuGöl', F(900, 28)), mw('HAVA DURUMU', F(800, 12), '3px'));
                     const logoSz = 58, brandX = PW - PADX - brandW, logoX = brandX - 16 - logoSz, logoY = hdrMid - logoSz/2;
@@ -4303,31 +4421,41 @@
                     // ── HERO ──
                     const heroY = HDR_H;
                     tx(d.city, PADX, heroY, F(900, 74), T.text, 'left', 'top', '-1px', CW - 330);
-                    tx(d.current.__desc || '', PADX, heroY + 96, F(800, 34), T.text, 'left', 'top');
+                    tx(d.current.__desc || '', PADX, heroY + 86, F(800, 32), T.text, 'left', 'top', '0px', CW - 330);
+                    // Gün doğuşu / batışı
+                    if (d.sunriseTime && d.sunsetTime) {
+                        const sy = heroY + 150, sf = F(800, 23);
+                        const w1 = mw(String(d.sunriseTime), sf);
+                        em('🌅', PADX + 14, sy, 24);
+                        tx(d.sunriseTime, PADX + 36, sy, sf, T.sub, 'left', 'middle');
+                        const x2 = PADX + 36 + w1 + 30;
+                        em('🌇', x2 + 14, sy, 24);
+                        tx(d.sunsetTime, x2 + 36, sy, sf, T.sub, 'left', 'middle');
+                    }
 
                     // Dev anlık sıcaklık (sitedeki "Şu an" değeriyle birebir aynı)
                     const nowT = Math.round(d.current.temperature_2m);
-                    const baseY = heroY + 400;
+                    const baseY = heroY + 340;
                     ctx.save();
-                    ctx.font = F(900, 270); ctx.letterSpacing = '-10px';
+                    ctx.font = F(900, 190); ctx.letterSpacing = '-8px';
                     const numW = ctx.measureText(String(nowT)).width;
                     ctx.restore();
                     ctx.save();
-                    ctx.font = F(900, 270); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = '-10px';
+                    ctx.font = F(900, 190); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = '-8px';
                     if (!isLight) {
-                        const tg = ctx.createLinearGradient(0, baseY - 200, 0, baseY);
+                        const tg = ctx.createLinearGradient(0, baseY - 150, 0, baseY);
                         tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, 'rgba(255,255,255,0.80)');
                         ctx.fillStyle = tg;
                         ctx.shadowColor = 'rgba(0,12,32,0.35)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
                     } else { ctx.fillStyle = T.text; }
                     ctx.fillText(String(nowT), PADX - 6, baseY);
                     ctx.restore();
-                    tx('°', PADX - 6 + numW + 8, baseY - 196, F(800, 140), T.acc, 'left', 'top');
+                    tx('°', PADX - 6 + numW + 8, baseY - 140, F(800, 100), T.acc, 'left', 'top');
 
                     // Hava ikonu
                     ctx.save();
                     ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 22;
-                    em(d.current.__icon || '☁️', icx, icy, 230);
+                    em(d.current.__icon || '☁️', icx, icy, 200);
                     ctx.restore();
 
                     // En yüksek / en düşük / hissedilen
@@ -4339,14 +4467,14 @@
                     let rx = PADX;
                     rangeItems.forEach((it, i) => {
                         const lw = mw(it[0] + ' ', F(700, 26)), vw = mw(it[1], F(900, 28));
-                        tx(it[0], rx, heroY + 438, F(700, 26), T.sub);
-                        tx(it[1], rx + lw, heroY + 435, F(900, 28), T.text);
+                        tx(it[0], rx, heroY + 368, F(700, 26), T.sub);
+                        tx(it[1], rx + lw, heroY + 365, F(900, 28), T.text);
                         rx += lw + vw;
-                        if (i < rangeItems.length - 1) { rx += 26; tx('·', rx, heroY + 436, F(900, 28), T.sub); rx += 30; }
+                        if (i < rangeItems.length - 1) { rx += 26; tx('·', rx, heroY + 366, F(900, 28), T.sub); rx += 30; }
                     });
 
                     // Nem / rüzgar / basınç — kutusuz, ince çizgilerle ayrılmış
-                    const statsTop = heroY + 504, statsH = 96;
+                    const statsTop = heroY + 402, statsH = 62;
                     hline(PADX, PW - PADX, statsTop);
                     hline(PADX, PW - PADX, statsTop + statsH);
                     const stats = [
@@ -4359,12 +4487,12 @@
                         const cx = PADX + sw*i + sw/2;
                         const vw = mw(s.val, F(900, 34));
                         const gw = 44 + vw, gx = cx - gw/2;
-                        em(s.icon, gx + 18, statsTop + 34, 32);
-                        tx(s.val, gx + 44, statsTop + 34, F(900, 34), T.text, 'left', 'middle');
-                        tx(s.label, cx, statsTop + 72, F(800, 14), T.sub, 'center', 'middle', '3px');
+                        em(s.icon, gx + 18, statsTop + 24, 28);
+                        tx(s.val, gx + 44, statsTop + 24, F(900, 30), T.text, 'left', 'middle');
+                        tx(s.label, cx, statsTop + 50, F(800, 12), T.sub, 'center', 'middle', '3px');
                         if (i > 0) {
                             ctx.save(); ctx.strokeStyle = T.line; ctx.lineWidth = 1.5;
-                            ctx.beginPath(); ctx.moveTo(PADX + sw*i, statsTop + 18); ctx.lineTo(PADX + sw*i, statsTop + statsH - 18); ctx.stroke(); ctx.restore();
+                            ctx.beginPath(); ctx.moveTo(PADX + sw*i, statsTop + 10); ctx.lineTo(PADX + sw*i, statsTop + statsH - 10); ctx.stroke(); ctx.restore();
                         }
                     });
 
@@ -4389,7 +4517,7 @@
                         const colW = CW / hCount;
                         const temps = hs.map(h => h.temp);
                         const tMin = Math.min(...temps), tMax = Math.max(...temps), tSpan = Math.max(1, tMax - tMin);
-                        const yTop = hy + 146, yBot = hy + 212;
+                        const yTop = hy + 112, yBot = hy + 146;
                         const pts = hs.map((h, i) => ({ x: PADX + colW*(i + 0.5), y: yBot - ((h.temp - tMin) / tSpan) * (yBot - yTop) }));
 
                         const curve = () => {
@@ -4401,8 +4529,8 @@
                         };
                         // alan dolgusu
                         ctx.save();
-                        curve(); ctx.lineTo(pts[pts.length-1].x, hy + 236); ctx.lineTo(pts[0].x, hy + 236); ctx.closePath();
-                        const fg = ctx.createLinearGradient(0, yTop, 0, hy + 236);
+                        curve(); ctx.lineTo(pts[pts.length-1].x, hy + 166); ctx.lineTo(pts[0].x, hy + 166); ctx.closePath();
+                        const fg = ctx.createLinearGradient(0, yTop, 0, hy + 166);
                         fg.addColorStop(0, rgba(isLight ? PAL.c2 : PAL.acc, isLight ? 0.28 : 0.34));
                         fg.addColorStop(1, rgba(isLight ? PAL.c2 : PAL.acc, 0));
                         ctx.fillStyle = fg; ctx.fill(); ctx.restore();
@@ -4416,8 +4544,8 @@
                         hs.forEach((h, i) => {
                             const p = pts[i];
                             tx(h.time, p.x, hy + 2, F(700, 20), T.sub, 'center', 'top');
-                            em(h.icon, p.x, hy + 58, 42);
-                            tx(`${h.temp}°`, p.x, p.y - 36, F(900, 27), T.text, 'center', 'middle');
+                            em(h.icon, p.x, hy + 44, 32);
+                            tx(`${h.temp}°`, p.x, p.y - 24, F(900, 25), T.text, 'center', 'middle');
                             ctx.save();
                             ctx.fillStyle = isLight ? '#ffffff' : '#ffffff';
                             ctx.strokeStyle = T.acc; ctx.lineWidth = 4;
@@ -4434,11 +4562,16 @@
                     const rMax = Math.max(...d.dailyData.map(x => x.maxTemp));
                     const rSpan = Math.max(1, rMax - rMin);
                     const bx0 = PADX + 372, bx1 = PW - PADX - 100, bw = bx1 - bx0;
-                    d.dailyData.forEach((day, i) => {
+                    d.dailyData.slice(0, dayN).forEach((day, i) => {
                         const ry = dy0 + i * DAILY_ROW, cy = ry + DAILY_ROW / 2;
+                        if (i === 0) {
+                            const tb = ctx.createLinearGradient(PADX, 0, PW - PADX, 0);
+                            tb.addColorStop(0, rgba(PAL.acc, isLight ? 0.22 : 0.26)); tb.addColorStop(1, rgba(PAL.acc, 0));
+                            ctx.save(); ctx.fillStyle = tb; rr(ctx, PADX - 14, ry + 4, CW + 28, DAILY_ROW - 8, 16); ctx.fill(); ctx.restore();
+                        }
                         if (i > 0) hline(PADX, PW - PADX, ry);
-                        tx(day.date, PADX, cy, F(800, 27), T.text, 'left', 'middle');
-                        em(day.icon, PADX + 218, cy + 2, 38);
+                        tx(day.date, PADX, cy, F(800, 26), T.text, 'left', 'middle');
+                        em(day.icon, PADX + 218, cy + 2, 34);
                         tx(`${day.minTemp}°`, bx0 - 22, cy, F(700, 27), T.sub, 'right', 'middle');
                         // track
                         ctx.save(); ctx.fillStyle = T.faint; rr(ctx, bx0, cy - 6, bw, 12, 6); ctx.fill(); ctx.restore();
@@ -4451,75 +4584,6 @@
                         tx(`${day.maxTemp}°`, PW - PADX, cy, F(900, 30), T.text, 'right', 'middle');
                     });
                     y = dy0 + dayN * DAILY_ROW;
-
-                    // ── HAVA DETAYLARI ──
-                    y += SEC_GAP; secTitle('Hava Detayları', y);
-                    const dt0 = y + SEC_TITLE_H;
-                    const detailItems = [
-                        { icon:'🌅', label:'GÜNEŞ DOĞUŞ', val: d.sunriseTime },
-                        { icon:'🌇', label:'GÜNEŞ BATIŞ', val: d.sunsetTime },
-                        { icon:'☀️', label:'UV İNDEKSİ', val: `${d.uvIndex} — ${d.uvLevel}` },
-                        { icon:'👁️', label:'GÖRÜŞ MESAFESİ', val: d.visibilityKm },
-                    ];
-                    const cellW = CW / 2;
-                    detailItems.forEach((it, i) => {
-                        const col = i % 2, row = Math.floor(i / 2);
-                        const cx = PADX + col * cellW, cy0 = dt0 + row * DETAIL_ROW;
-                        hline(cx, cx + cellW - (col === 0 ? 30 : 0), cy0);
-                        em(it.icon, cx + 22, cy0 + DETAIL_ROW/2, 40);
-                        tx(it.label, cx + 70, cy0 + DETAIL_ROW/2 - 18, F(800, 15), T.sub, 'left', 'middle', '2px');
-                        tx(it.val, cx + 70, cy0 + DETAIL_ROW/2 + 14, F(900, 31), T.text, 'left', 'middle', '0px', cellW - 70 - 40);
-                    });
-                    y = dt0 + DETAIL_ROWS * DETAIL_ROW;
-
-                    // ── YAŞAM TAVSİYELERİ ──
-                    y += SEC_GAP; secTitle('Yaşam Tavsiyeleri', y);
-                    const lf0 = y + SEC_TITLE_H;
-                    const lifeItems = [
-                        { icon: d.runningInfo.icon, title: 'Koşu & Yürüyüş', level: `${d.runningInfo.label} · %${d.runningInfo.score}`, color: d.runningInfo.color, score: d.runningInfo.score, desc: d.runningInfo.tip },
-                        { icon: d.laundryInfo.icon, title: 'Çamaşır Kurutma', level: `${d.laundryInfo.label} · %${d.laundryInfo.score}`, color: d.laundryInfo.color, score: d.laundryInfo.score, desc: `Tahmini süre: ${d.laundryInfo.hours}` },
-                    ];
-                    const barW = 190, barX = PW - PADX - barW;
-                    lifeItems.forEach((it, i) => {
-                        const ry = lf0 + i * LIFE_ROW, cy = ry + LIFE_ROW / 2;
-                        hline(PADX, PW - PADX, ry);
-                        ctx.save(); ctx.fillStyle = rgba(/^#[0-9a-f]{6}$/i.test(it.color) ? it.color : T.acc, 0.22);
-                        ctx.beginPath(); ctx.arc(PADX + 36, cy, 36, 0, Math.PI*2); ctx.fill(); ctx.restore();
-                        em(it.icon, PADX + 36, cy + 1, 36);
-                        const txX = PADX + 100;
-                        tx(it.title.toLocaleUpperCase('tr-TR'), txX, ry + 24, F(800, 15), T.sub, 'left', 'middle', '2px');
-                        tx(it.level, txX, ry + 54, F(900, 30), it.color, 'left', 'middle');
-                        tx(it.desc, txX, ry + 88, F(600, 19), T.sub, 'left', 'middle', '0px', barX - txX - 24);
-                        // skor çubuğu
-                        const sc = Math.max(0, Math.min(100, Number(it.score) || 0));
-                        ctx.save(); ctx.fillStyle = T.faint; rr(ctx, barX, cy - 7, barW, 14, 7); ctx.fill();
-                        ctx.fillStyle = it.color; rr(ctx, barX, cy - 7, Math.max(14, barW * sc / 100), 14, 7); ctx.fill(); ctx.restore();
-                    });
-                    y = lf0 + LIFE_ROWS * LIFE_ROW;
-
-                    // ── BUGÜN NE GİYMELİ ──
-                    y += SEC_GAP; secTitle('Bugün Ne Giyilmeli?', y);
-                    const of0 = y + SEC_TITLE_H;
-                    hline(PADX, PW - PADX, of0);
-                    const sumLines = wrap(d.outfitInfo.summary, CW, F(800, 27), 2);
-                    sumLines.forEach((ln, i) => tx(ln, PADX, of0 + 30 + i*38, F(800, 27), T.text, 'left', 'middle'));
-                    const rowsY = of0 + 30 + sumLines.length * 38 + 22;
-                    tx('ÜST', PADX, rowsY, F(800, 15), T.sub, 'left', 'middle', '2px');
-                    tx(d.outfitInfo.top, PADX + 100, rowsY, F(700, 26), T.text, 'left', 'middle', '0px', CW - 100);
-                    tx('ALT', PADX, rowsY + 44, F(800, 15), T.sub, 'left', 'middle', '2px');
-                    tx(d.outfitInfo.bottom, PADX + 100, rowsY + 44, F(700, 26), T.text, 'left', 'middle', '0px', CW - 100);
-                    const noteY = rowsY + 94;
-                    tx('🎨 ' + d.outfitInfo.colorNote, PADX, noteY, F(600, 19), T.sub, 'left', 'middle', '0px', CW);
-                    (d.outfitInfo.colors || []).forEach((c, i) => {
-                        const scx = PADX + 20 + i * 52, scy = noteY + 40;
-                        ctx.save();
-                        ctx.fillStyle = c.hex;
-                        ctx.beginPath(); ctx.arc(scx, scy, 18, 0, Math.PI*2); ctx.fill();
-                        ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-                        ctx.beginPath(); ctx.arc(scx, scy, 18, 0, Math.PI*2); ctx.stroke();
-                        ctx.restore();
-                    });
-                    y = of0 + OUTFIT_H;
 
                     // ── ALT BİLGİ ──
                     const fy = TOTAL_H - 84;
@@ -4597,6 +4661,7 @@
                             <img id="city-png-preview-img" style="width:100%;display:block;" />
                         </div>
 
+                        <button id="city-modal-share-btn" style="width:100%;padding:14px;border-radius:14px;border:1.5px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.07);color:#e6f0ff;font-family:'Nunito',sans-serif;font-weight:900;font-size:0.95rem;cursor:pointer;margin-bottom:10px;">📤 Paylaş</button>
                         <button id="city-modal-download-btn" style="
                             width:100%;padding:16px;border-radius:14px;border:none;
                             background:linear-gradient(135deg,#38bdf8,#818cf8);
@@ -4635,6 +4700,7 @@
                 document.getElementById('city-modal-close-btn').onclick = () => cModal.remove();
                 cModal.addEventListener('click', (ev) => { if (ev.target === cModal) cModal.remove(); });
 
+                document.getElementById('city-modal-share-btn').onclick = () => sharePngData(drawCity(cityCurrentTheme), `${d.city.replace(/ /g,'_')}_hava.png`);
                 document.getElementById('city-modal-download-btn').onclick = () => {
                     const dataUrl = drawCity(cityCurrentTheme);
                     const link = document.createElement('a');
@@ -4648,7 +4714,7 @@
 
                 renderCityPreview();
 
-            } catch(err) { console.error(err); alert('PNG oluşturulamadı: '+err.message); }
+            } catch(err) { console.error(err); showToast('⚠️ PNG oluşturulamadı: ' + err.message); }
             btn.innerHTML = origText;
             btn.disabled = false;
         }
