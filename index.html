@@ -872,6 +872,8 @@
         .bolge-row-skeleton { height: 44px; background: linear-gradient(90deg, var(--surface-1) 25%, var(--surface-2) 50%, var(--surface-1) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-top: 1px solid var(--surface-border); }
         @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
+        .bolge-intro-png-btn { display: inline-flex; align-items: center; gap: 7px; margin-top: 12px; background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.30); color: var(--text-primary); font-size: 0.76rem; font-weight: 800; padding: 9px 16px; border-radius: var(--r-pill); cursor: pointer; transition: all 0.2s; font-family: inherit; }
+        .bolge-intro-png-btn:hover { border-color: var(--accent); color: var(--accent); }
         .bolge-png-btn { display: flex; align-items: center; gap: 5px; background: rgba(56,189,248,0.06); border: 1px solid rgba(56,189,248,0.22); color: var(--text-secondary); font-size: 0.64rem; font-weight: 800; padding: 5px 12px; border-radius: var(--r-pill); cursor: pointer; transition: all 0.2s; font-family: 'Nunito', sans-serif; letter-spacing: 0.3px; white-space: nowrap; }
         .bolge-png-btn:hover { border-color: var(--accent); color: var(--accent); }
 
@@ -1282,6 +1284,7 @@
                 <span class="bolge-emoji">🗺️</span>
                 <h2>Türkiye Bölgesel Hava</h2>
                 <p>7 coğrafi bölge — tüm iller anlık güncelleme</p>
+                <button class="bolge-intro-png-btn" onclick="downloadIntroPng(event)" title="Giriş görselini PNG olarak indir"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Giriş görseli indir</button>
             </div>
             <!-- Bölge filtre chipleri -->
             <div class="bolge-filter-bar" id="bolgeFilterBar">
@@ -3792,6 +3795,269 @@
         //  Bölgesel PNG özelliğiyle aynı görsel dil ve modal akışı;
         //  tek şehrin sıcaklık/saatlik/günlük/detay verilerinden üretilir.
         // ═══════════════════════════════════════════════════════════
+        async function downloadIntroPng(e) {
+            if (e) e.stopPropagation();
+            const btn = e && e.currentTarget;
+            const origText = btn ? btn.innerHTML : '';
+            if (btn) { btn.innerHTML = '⏳'; btn.disabled = true; }
+            try {
+                try {
+                    const nunitoFont = new FontFace('Nunito', 'url(https://fonts.gstatic.com/s/nunito/v26/XRXI3I6Li01BKofiOc5wtlZ2di8HDIkh.woff2)');
+                    await nunitoFont.load(); document.fonts.add(nunitoFont);
+                } catch(_) {}
+                const loadImg = (src) => new Promise(res => {
+                    const img = new Image(); img.crossOrigin = 'anonymous';
+                    img.onload = () => res(img); img.onerror = () => res(null); img.src = src;
+                });
+                const logoImg = await loadImg('./logo.png');
+                const portalLogoImg = await loadImg('https://mugol-portal.github.io/logo.png');
+                const photoRegions = REGIONS.slice(1).filter(g => g.bgImage);
+                const photoPick = photoRegions[Math.floor(Math.random() * photoRegions.length)];
+                const bgImg = photoPick ? await loadImg('./' + photoPick.bgImage) : null;
+
+                const now = new Date();
+                const gunAdi = now.toLocaleDateString('tr-TR', { weekday: 'long' }).toLocaleUpperCase('tr-TR');
+                const gun = now.getDate();
+                const ayYil = now.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+                let curTheme = 'sky';
+
+                function draw(theme) {
+                    const PW = 1080, TH = 1350, PADX = 64, CW = PW - PADX * 2, FOOT_H = 128;
+                    const accent = '#3b82f6';
+                    const hx = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+                    const A = hx(accent);
+                    const rgba = (a) => `rgba(${A[0]},${A[1]},${A[2]},${a})`;
+                    const rgbaOf = (h, a) => { const c = hx(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+                    const LIGHT = theme === 'light', SKY = theme === 'sky';
+                    const accText = SKY ? '#e6f0ff' : LIGHT ? `rgb(${A.map(v => Math.round(v * 0.72)).join(',')})` : `rgb(${A.map(v => Math.round(v + (255 - v) * 0.38)).join(',')})`;
+                    const T = LIGHT
+                        ? { text:'#0f1f33', sub:'rgba(15,31,51,0.72)', line:'rgba(15,31,51,0.24)', shadow:'rgba(255,255,255,0)' }
+                        : { text:'#ffffff', sub: SKY ? 'rgba(255,255,255,0.97)' : 'rgba(255,255,255,0.80)', line:'rgba(255,255,255,0.40)', shadow: SKY ? 'rgba(0,14,48,0.80)' : 'rgba(0,8,24,0.85)' };
+                    const F = (w,sz) => `${w} ${sz}px 'Nunito', sans-serif`;
+                    const fc = document.createElement('canvas'); fc.width = PW; fc.height = TH;
+                    const ctx = fc.getContext('2d', { colorSpace: 'srgb' });
+                    const tx = (str, x, y, font, color, align='left', base='top', ls='0px', maxW=0) => {
+                        ctx.save(); str = String(str);
+                        if (maxW) {
+                            const sz0 = parseFloat(font.match(/([\d.]+)px/)[1]);
+                            const wOf = f => { ctx.font = f; ctx.letterSpacing = ls; return ctx.measureText(str).width; };
+                            let sz = sz0;
+                            while (sz > sz0 * 0.55 && wOf(font.replace(/[\d.]+px/, sz + 'px')) > maxW) sz -= 1;
+                            font = font.replace(/[\d.]+px/, sz + 'px');
+                        }
+                        ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.letterSpacing = ls;
+                        ctx.shadowColor = T.shadow; ctx.shadowBlur = 16; ctx.shadowOffsetY = 3;
+                        ctx.fillText(str, x, y); ctx.restore();
+                    };
+                    const mw = (str, font, ls='0px') => { ctx.save(); ctx.font = font; ctx.letterSpacing = ls; const w = ctx.measureText(str).width; ctx.restore(); return w; };
+                    const hline = (x1, x2, y, color) => { ctx.save(); ctx.strokeStyle = color || T.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.restore(); };
+                    const rr = (x,y,w,h,r) => { ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); };
+
+                    // ── ARKA PLAN ──
+                    if (SKY || (theme === 'photo' && !bgImg)) {
+                        // ── Çizimle gökyüzü sahnesi ──
+                        const sg = ctx.createLinearGradient(0, 0, 0, TH);
+                        sg.addColorStop(0, '#0a3d91'); sg.addColorStop(0.32, '#2a78e4'); sg.addColorStop(0.58, '#78bdf5'); sg.addColorStop(0.76, '#ffd7a0'); sg.addColorStop(0.80, '#f7a98b');
+                        sg.addColorStop(1, '#10274f');
+                        ctx.fillStyle = sg; ctx.fillRect(0, 0, PW, TH);
+                        // yıldız benzeri ince parıltılar (üst kısım)
+                        ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.55)';
+                        [[90,60,2],[210,150,1.6],[420,40,1.8],[560,120,1.4],[760,70,2],[900,40,1.6],[330,230,1.4],[650,260,1.6]].forEach(([x,y,rad]) => { ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill(); });
+                        ctx.restore();
+                        const cloud = (x, y, sc, al) => {
+                            ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = '#ffffff';
+                            ctx.beginPath();
+                            ctx.arc(x, y, 38 * sc, 0, Math.PI * 2); ctx.arc(x + 46 * sc, y - 22 * sc, 52 * sc, 0, Math.PI * 2);
+                            ctx.arc(x + 108 * sc, y - 4 * sc, 40 * sc, 0, Math.PI * 2); ctx.arc(x + 150 * sc, y + 8 * sc, 30 * sc, 0, Math.PI * 2);
+                            ctx.fill();
+                            rr(x - 38 * sc, y, 218 * sc, 40 * sc, 20 * sc); ctx.fill();
+                            ctx.restore();
+                        };
+                        cloud(560, 330, 1.1, 0.16); cloud(690, 690, 1.0, 0.15);
+                        // ufuk tepeleri (katmanlı)
+                        const hill = (base, amp, col, seed) => {
+                            ctx.save(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, TH);
+                            ctx.lineTo(0, base);
+                            for (let x = 0; x <= PW; x += 20) ctx.lineTo(x, base + Math.sin(x / 150 + seed) * amp + Math.sin(x / 61 + seed * 2) * amp * 0.35);
+                            ctx.lineTo(PW, TH); ctx.closePath(); ctx.fill(); ctx.restore();
+                        };
+                        hill(1040, 26, 'rgba(30,68,128,0.80)', 1.2);
+                        hill(1100, 30, 'rgba(14,40,92,0.92)', 3.4);
+                        hill(1170, 24, 'rgba(8,24,60,0.97)', 5.1);
+                        // yazı okunurluğu için alt perde
+                        const sc2 = ctx.createLinearGradient(0, 740, 0, TH);
+                        sc2.addColorStop(0, 'rgba(4,14,40,0)'); sc2.addColorStop(0.30, 'rgba(4,14,40,0.40)'); sc2.addColorStop(0.60, 'rgba(3,10,30,0.78)'); sc2.addColorStop(1, 'rgba(3,9,26,0.92)');
+                        ctx.fillStyle = sc2; ctx.fillRect(0, 740, PW, TH - 740);
+                    } else if (theme === 'photo' && bgImg) {
+                        const sc = Math.max(PW / bgImg.width, TH / bgImg.height);
+                        const w = bgImg.width * sc, h = bgImg.height * sc;
+                        ctx.drawImage(bgImg, (PW - w) / 2, (TH - h) / 2, w, h);
+                        ctx.fillStyle = 'rgba(5,12,26,0.55)'; ctx.fillRect(0, 0, PW, TH);
+                        const g = ctx.createLinearGradient(0, 0, 0, TH);
+                        g.addColorStop(0, 'rgba(4,9,20,0.72)'); g.addColorStop(0.4, 'rgba(4,9,20,0.30)'); g.addColorStop(0.7, 'rgba(4,9,20,0.66)'); g.addColorStop(1, 'rgba(3,7,16,0.97)');
+                        ctx.fillStyle = g; ctx.fillRect(0, 0, PW, TH);
+                    } else if (LIGHT) {
+                        const mix = k => `rgb(${A.map(v => Math.round(v * k + 255 * (1 - k))).join(',')})`;
+                        const bg = ctx.createLinearGradient(0, 0, PW * 0.4, TH);
+                        bg.addColorStop(0, mix(0.26)); bg.addColorStop(0.55, mix(0.08)); bg.addColorStop(1, mix(0.18));
+                        ctx.fillStyle = bg; ctx.fillRect(0, 0, PW, TH);
+                        const g1 = ctx.createRadialGradient(PW * 0.85, 300, 0, PW * 0.85, 300, 700);
+                        g1.addColorStop(0, rgba(0.30)); g1.addColorStop(1, rgba(0)); ctx.fillStyle = g1; ctx.fillRect(0, 0, PW, TH);
+                    } else {
+                        const bg = ctx.createLinearGradient(0, 0, PW * 0.3, TH);
+                        bg.addColorStop(0, `rgb(${A.map(v => Math.round(v * 0.30 + 8)).join(',')})`); bg.addColorStop(0.5, '#0a1426'); bg.addColorStop(1, '#050a14');
+                        ctx.fillStyle = bg; ctx.fillRect(0, 0, PW, TH);
+                        const g1 = ctx.createRadialGradient(PW * 0.85, 300, 0, PW * 0.85, 300, 760);
+                        g1.addColorStop(0, rgba(0.40)); g1.addColorStop(1, rgba(0)); ctx.fillStyle = g1; ctx.fillRect(0, 0, PW, TH);
+                    }
+                    // güneş + bulut süsü (sağ üst) ve etrafında ince halkalar
+                    const ox = PW - 170, oy = 190;
+                    ctx.save(); ctx.strokeStyle = LIGHT ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.09)'; ctx.lineWidth = 2;
+                    [150, 250, 360, 480, 610].forEach(rad => { ctx.beginPath(); ctx.arc(ox, oy, rad, 0, Math.PI * 2); ctx.stroke(); });
+                    ctx.restore();
+                    ctx.save();
+                    const glow = ctx.createRadialGradient(ox, oy, 0, ox, oy, 210);
+                    glow.addColorStop(0, 'rgba(255,200,90,0.55)'); glow.addColorStop(1, 'rgba(255,200,90,0)');
+                    ctx.fillStyle = glow; ctx.fillRect(ox - 220, oy - 220, 440, 440);
+                    const sun = ctx.createLinearGradient(ox - 70, oy - 70, ox + 70, oy + 70);
+                    sun.addColorStop(0, '#ffe08a'); sun.addColorStop(1, '#ff9a3c');
+                    ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(ox - 14, oy - 22, 70, 0, Math.PI * 2); ctx.fill();
+                    // bulut
+                    ctx.shadowColor = 'rgba(0,20,60,0.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+                    ctx.fillStyle = LIGHT ? '#ffffff' : 'rgba(255,255,255,0.96)';
+                    const cx0 = ox + 14, cy0 = oy + 40;
+                    ctx.beginPath();
+                    ctx.arc(cx0 - 58, cy0 + 4, 36, 0, Math.PI * 2);
+                    ctx.arc(cx0 - 10, cy0 - 24, 52, 0, Math.PI * 2);
+                    ctx.arc(cx0 + 44, cy0 - 2, 40, 0, Math.PI * 2);
+                    ctx.fill();
+                    rr(cx0 - 94, cy0 - 4, 178, 40, 20); ctx.fill();
+                    ctx.restore();
+
+                    // ── TARİH ──
+                    tx(gunAdi, PADX, 82, F(900, 27), accText, 'left', 'middle', '5px');
+                    tx(`${gun} ${ayYil}`, PADX, 112, F(900, 56), T.text, 'left', 'top', '-1px', CW - 330);
+                    ctx.save();
+                    const bar = ctx.createLinearGradient(PADX, 0, PADX + 110, 0);
+                    bar.addColorStop(0, accent); bar.addColorStop(1, '#67e8f9');
+                    ctx.fillStyle = bar; rr(PADX, 196, 110, 7, 3.5); ctx.fill(); ctx.restore();
+
+                    // ── BAŞLIK ──
+                    const lines = ['Bugün', 'hava durumu', 'nasıl?'];
+                    const LS = 150, ly0 = 340;
+                    lines.forEach((ln, i) => {
+                        let col = T.text;
+                        if (i === 2) {
+                            const gr = ctx.createLinearGradient(PADX, 0, PADX + 520, 0);
+                            gr.addColorStop(0, LIGHT ? '#1d4ed8' : SKY ? '#fff0b3' : '#7db4ff'); gr.addColorStop(1, LIGHT ? '#0891b2' : SKY ? '#ffc04d' : '#67e8f9');
+                            col = gr;
+                        }
+                        tx(ln, PADX, ly0 + i * LS, F(900, 146), col, 'left', 'top', '-3px', CW);
+                    });
+
+                    // ── MuGöl Hava Durumu ──
+                    const brandY = ly0 + lines.length * LS + 52;
+                    ctx.save();
+                    const vb = ctx.createLinearGradient(0, brandY, 0, brandY + 70);
+                    vb.addColorStop(0, accent); vb.addColorStop(1, '#67e8f9');
+                    ctx.fillStyle = vb; rr(PADX, brandY + 4, 7, 66, 3.5); ctx.fill(); ctx.restore();
+                    tx('MuGöl Hava Durumu', PADX + 28, brandY, F(900, 58), T.text, 'left', 'top', '0px', CW - 28);
+                    const totalIl = REGIONS.reduce((n, g) => n + g.cities.length, 0);
+                    tx(`${REGIONS.length} BÖLGE · ${totalIl} İL · ANLIK DURUM`, PADX + 28, brandY + 72, F(800, 22), T.sub, 'left', 'top', '3px', CW - 28);
+
+                    // ── Bölge etiketleri ──
+                    let chipX = PADX, chipY = brandY + 140;
+                    const chipH = 58, chipGap = 12;
+                    REGIONS.forEach(g => {
+                        const nm = g.name.replace(' Bölgesi', '');
+                        const font = F(900, 25);
+                        const w = mw(`${g.emoji}  ${nm}`, font) + 42;
+                        if (chipX + w > PW - PADX) { chipX = PADX; chipY += chipH + chipGap; }
+                        ctx.save();
+                        ctx.fillStyle = LIGHT ? 'rgba(255,255,255,0.75)' : 'rgba(5,14,38,0.72)';
+                        rr(chipX, chipY, w, chipH, chipH / 2); ctx.fill();
+                        ctx.fillStyle = rgbaOf(g.color, LIGHT ? 0.18 : 0.26);
+                        rr(chipX, chipY, w, chipH, chipH / 2); ctx.fill();
+                        ctx.strokeStyle = rgbaOf(g.color, LIGHT ? 0.75 : 0.85); ctx.lineWidth = 2;
+                        rr(chipX, chipY, w, chipH, chipH / 2); ctx.stroke();
+                        ctx.restore();
+                        tx(`${g.emoji}  ${nm}`, chipX + 21, chipY + chipH / 2 + 1, font, T.text, 'left', 'middle');
+                        chipX += w + chipGap;
+                    });
+
+                    // ── ALT BİLGİ: solda MuGöl Hava, sağda MuGöl PORTAL ──
+                    const fTop = TH - FOOT_H;
+                    hline(PADX, PW - PADX, fTop, accText);
+                    const logoSz = 58, logoY = fTop + 16, midY = logoY + logoSz / 2;
+                    const circLogo = (img, x, y, sz, fb) => {
+                        ctx.save(); ctx.shadowColor = 'rgba(0,8,24,0.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+                        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + sz/2, y + sz/2, sz/2, 0, Math.PI*2); ctx.fill(); ctx.restore();
+                        ctx.save(); ctx.beginPath(); ctx.arc(x + sz/2, y + sz/2, sz/2, 0, Math.PI*2); ctx.clip();
+                        if (img) ctx.drawImage(img, x, y, sz, sz);
+                        else {
+                            const g = ctx.createLinearGradient(x, y, x + sz, y + sz); g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#2563eb');
+                            ctx.fillStyle = g; ctx.fillRect(x, y, sz, sz);
+                            ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = F(900, sz * 0.40); ctx.fillText(fb, x + sz/2, y + sz/2 + 2);
+                        }
+                        ctx.restore();
+                        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + sz/2, y + sz/2, sz/2 - 1, 0, Math.PI*2); ctx.stroke(); ctx.restore();
+                    };
+                    circLogo(logoImg, PADX, logoY, logoSz, 'MG');
+                    const bx = PADX + logoSz + 16;
+                    tx('MuGöl', bx, midY - 10, F(900, 27), T.text, 'left', 'middle');
+                    tx('HAVA DURUMU', bx, midY + 16, F(800, 13), accText, 'left', 'middle', '3px');
+                    const pMain = 'MuGöl PORTAL', pUrl = 'mugol-portal.github.io';
+                    const pW = Math.max(mw(pMain, F(900, 27)), mw(pUrl, F(800, 16), '0.5px'));
+                    circLogo(portalLogoImg, PW - PADX - pW - 16 - logoSz, logoY, logoSz, 'MG');
+                    tx(pMain, PW - PADX, midY - 10, F(900, 27), T.text, 'right', 'middle');
+                    tx(pUrl, PW - PADX, midY + 16, F(800, 16), accText, 'right', 'middle', '0.5px');
+                    tx('VERİ KAYNAKLARI: OpenWeatherMap · Open-Meteo', PW / 2, TH - 18, F(800, 15), T.sub, 'center', 'middle', '1px');
+                    return fc.toDataURL('image/png');
+                }
+
+                const old = document.getElementById('png-preview-modal'); if (old) old.remove();
+                const modal = document.createElement('div');
+                modal.id = 'png-preview-modal';
+                modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.82);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:20px 16px 24px;overflow-y:auto;';
+                modal.innerHTML = `
+                    <div style="width:100%;max-width:420px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                            <span style="font-family:'Nunito',sans-serif;font-weight:900;font-size:1.1rem;color:#f0f6ff;">Giriş Görseli</span>
+                            <button id="intro-close-btn" style="width:36px;height:36px;border-radius:10px;border:none;background:rgba(255,255,255,0.08);color:#93c5fd;font-size:1.2rem;cursor:pointer;">✕</button>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                            <button data-theme="sky" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">🌤️ Gökyüzü</button>
+                            <button data-theme="photo" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">📷 Fotoğraf</button>
+                            <button data-theme="dark" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">🌙 Koyu</button>
+                            <button data-theme="light" class="png-theme-btn" style="flex:1 1 calc(50% - 8px)">☀️ Açık</button>
+                        </div>
+                        <style>
+                            .png-theme-btn{flex:1;padding:11px 6px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#cfe3f7;font-family:'Nunito',sans-serif;font-weight:800;font-size:0.85rem;cursor:pointer;}
+                            .png-theme-btn.active{border-color:#38bdf8;background:rgba(56,189,248,0.18);color:#fff;}
+                        </style>
+                        <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.1);margin-bottom:14px;line-height:0;"><img id="intro-preview-img" style="width:100%;display:block;" /></div>
+                        <button id="intro-download-btn" style="width:100%;padding:16px;border-radius:14px;border:none;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#071628;font-family:'Nunito',sans-serif;font-weight:900;font-size:1rem;cursor:pointer;box-shadow:0 8px 24px rgba(56,189,248,0.35);">⬇ PNG İndir</button>
+                    </div>`;
+                document.body.appendChild(modal);
+                const render = () => {
+                    modal.querySelectorAll('.png-theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === curTheme));
+                    document.getElementById('intro-preview-img').src = draw(curTheme);
+                };
+                modal.querySelectorAll('.png-theme-btn').forEach(b => b.onclick = () => { curTheme = b.dataset.theme; render(); });
+                document.getElementById('intro-close-btn').onclick = () => modal.remove();
+                modal.addEventListener('click', ev => { if (ev.target === modal) modal.remove(); });
+                document.getElementById('intro-download-btn').onclick = () => {
+                    const link = document.createElement('a');
+                    link.download = `MuGol_giris${curTheme === 'sky' ? '' : '_' + curTheme}.png`;
+                    link.href = draw(curTheme); link.style.display = 'none';
+                    document.body.appendChild(link); link.click();
+                    setTimeout(() => { document.body.removeChild(link); modal.remove(); }, 500);
+                };
+                render();
+            } catch (err) { console.error(err); alert('PNG oluşturulamadı: ' + err.message); }
+            if (btn) { btn.innerHTML = origText; btn.disabled = false; }
+        }
+
         async function downloadCityPng(e) {
             e.stopPropagation();
             const btn = e.currentTarget;
